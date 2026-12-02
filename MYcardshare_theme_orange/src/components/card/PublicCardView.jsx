@@ -15,10 +15,13 @@ import {
   BookOpen,
   Download,
   ExternalLink,
+  Smartphone,
+  Globe,
 } from "lucide-react";
 import QRCode from "qrcode";
 import Conformation from "./Confirmation";
 import { getCardShareUrl } from "@/lib/urls";
+import { getOrderedSocials } from "../../lib/socialLinks";
 
 /** QR Preview helper */
 function QRPreview({ url }) {
@@ -102,12 +105,82 @@ export default function PublicCardView({ data }) {
   const [avatarError, setAvatarError] = useState(false);
   const [bannerError, setBannerError] = useState(false);
   const [canShare, setCanShare] = useState(false);
+  const [mobilePlatform, setMobilePlatform] = useState(null);
+  const [showAppChoice, setShowAppChoice] = useState(false);
+
+  const cardSlug = (data.slug || data.cardSlug || "").trim();
 
   useEffect(() => {
     if (typeof navigator !== "undefined" && navigator.share) {
       setCanShare(true);
     }
-  }, []);
+
+    if (typeof window === "undefined" || !cardSlug) return;
+
+    const ua = navigator.userAgent || "";
+    const isAndroid = /android/i.test(ua);
+    const isIOS = /iphone|ipad|ipod/i.test(ua);
+    if (!isAndroid && !isIOS) return;
+
+    setMobilePlatform(isAndroid ? "android" : "ios");
+
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("web") === "1" || params.get("source") === "app") {
+      return;
+    }
+
+    try {
+      const savedChoice = window.sessionStorage.getItem(
+        `mcs_view_choice_${cardSlug}`
+      );
+      if (!savedChoice) {
+        setShowAppChoice(true);
+      }
+    } catch {
+      setShowAppChoice(true);
+    }
+  }, [cardSlug]);
+
+  const handleContinueOnWeb = () => {
+    try {
+      if (cardSlug) {
+        window.sessionStorage.setItem(`mcs_view_choice_${cardSlug}`, "web");
+      }
+    } catch {
+      // Ignore storage errors in private mode
+    }
+    setShowAppChoice(false);
+  };
+
+  const handleOpenInApp = () => {
+    if (typeof window === "undefined" || !cardSlug) return;
+
+    try {
+      window.sessionStorage.setItem(`mcs_view_choice_${cardSlug}`, "web");
+    } catch {
+      // Ignore storage errors
+    }
+
+    const encodedSlug = encodeURIComponent(cardSlug);
+    const urlObj = new URL(window.location.href);
+    urlObj.searchParams.set("web", "1");
+    const fallbackUrl = urlObj.toString();
+
+    if (mobilePlatform === "android") {
+      const host = window.location.host || "mycardshare.com";
+      const intentUrl = `intent://${host}/card/${encodedSlug}#Intent;scheme=https;package=com_pentacloud.mycarshare;S.browser_fallback_url=${encodeURIComponent(
+        fallbackUrl
+      )};end`;
+      setShowAppChoice(false);
+      window.location.href = intentUrl;
+      return;
+    }
+
+    window.location.href = `mycardshare://card/${encodedSlug}`;
+    window.setTimeout(() => {
+      setShowAppChoice(false);
+    }, 1400);
+  };
 
   // Resolve data fields (public card uses different field names)
   const name = data.fullName || data.name;
@@ -202,17 +275,7 @@ END:VCARD`;
     facebook: "/uploads/icons/facebook.png",
   };
 
-  const socials = [
-    { id: "whatsapp", value: data.whatsapp },
-    { id: "linkedin", value: data.linkedin },
-    { id: "instagram", value: data.instagram },
-    { id: "twitter", value: data.twitter },
-    { id: "facebook", value: data.facebook },
-    { id: "github", value: data.github },
-    { id: "youtube", value: data.youtube },
-    { id: "website", value: data.website },
-    { id: "calendly", value: data.calendly },
-  ].filter((s) => s.value);
+  const socials = getOrderedSocials(data);
 
   return (
     <div className="w-full flex items-center justify-center p-0 sm:p-4 relative overflow-hidden">
@@ -248,6 +311,22 @@ END:VCARD`;
           boxShadow: `0 30px 60px -12px rgba(0,0,0,0.1), 0 0 40px -10px ${themeColor}15 inset`,
         }}
       >
+        {mobilePlatform && cardSlug && !showAppChoice && (
+          <div className="w-full px-4 py-2.5 bg-slate-900/95 text-white flex items-center justify-between gap-2 z-20">
+            <span className="text-[11px] font-medium text-slate-200 truncate">
+              Viewing on Web
+            </span>
+            <button
+              type="button"
+              onClick={handleOpenInApp}
+              className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold text-white shadow-sm transition-transform active:scale-95"
+              style={{ backgroundColor: themeColor }}
+            >
+              <Smartphone size={12} />
+              Open in App
+            </button>
+          </div>
+        )}
         {/* Dynamic Background / Banner */}
         <div className="relative w-full h-40 overflow-hidden z-0 shrink-0">
           {data.bannerUrl ? (
@@ -686,6 +765,20 @@ END:VCARD`;
             </motion.button>
           </div>
 
+          {/* Optional Mobile App Switcher Pill */}
+          {mobilePlatform && cardSlug && !showAppChoice && (
+            <div className="pt-2 flex justify-center">
+              <button
+                type="button"
+                onClick={handleOpenInApp}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-bold border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 transition-colors shadow-xs"
+              >
+                <Smartphone size={14} style={{ color: themeColor }} />
+                Open in MyCardShare App
+              </button>
+            </div>
+          )}
+
           {/* Bottom Footer Text */}
           <div className="pt-6 flex items-center justify-center w-full pb-4">
             <div
@@ -804,6 +897,92 @@ END:VCARD`;
           userName={name}
           themeColor={themeColor}
         />
+
+        {/* Mobile App vs Web Chooser Sheet */}
+        <AnimatePresence>
+          {showAppChoice && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-4"
+            >
+              <motion.div
+                initial={{ y: 40, opacity: 0, scale: 0.96 }}
+                animate={{ y: 0, opacity: 1, scale: 1 }}
+                exit={{ y: 40, opacity: 0, scale: 0.96 }}
+                className="w-full max-w-sm bg-white rounded-3xl p-6 shadow-2xl border border-slate-100"
+              >
+                <div className="flex items-start justify-between gap-3 mb-4">
+                  <div className="flex items-center gap-3">
+                    <div
+                      className="w-11 h-11 rounded-2xl flex items-center justify-center text-white shrink-0 shadow-sm"
+                      style={{ backgroundColor: themeColor }}
+                    >
+                      <Smartphone size={22} />
+                    </div>
+                    <div>
+                      <h3 className="text-base font-extrabold text-slate-900 leading-tight">
+                        View {name ? `${name}'s Card` : "Digital Card"}
+                      </h3>
+                      <p className="text-xs text-slate-500 mt-0.5">
+                        Choose whether to open in the app or web browser
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleContinueOnWeb}
+                    aria-label="Close"
+                    className="p-1.5 rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors"
+                  >
+                    <X size={18} />
+                  </button>
+                </div>
+
+                <div className="space-y-2.5">
+                  <button
+                    type="button"
+                    onClick={handleOpenInApp}
+                    className="w-full flex items-center justify-between p-3.5 rounded-2xl text-white font-bold shadow-md transition-transform active:scale-[0.99]"
+                    style={{ backgroundColor: themeColor }}
+                  >
+                    <div className="flex items-center gap-3 text-left">
+                      <Smartphone size={20} className="shrink-0" />
+                      <div>
+                        <div className="text-sm font-bold leading-tight">
+                          Open in MyCardShare App
+                        </div>
+                        <div className="text-[11px] font-medium text-white/85 mt-0.5">
+                          View card directly inside your installed app
+                        </div>
+                      </div>
+                    </div>
+                    <ExternalLink size={16} className="shrink-0 opacity-90" />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleContinueOnWeb}
+                    className="w-full flex items-center justify-between p-3.5 rounded-2xl bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-800 transition-colors active:scale-[0.99]"
+                  >
+                    <div className="flex items-center gap-3 text-left">
+                      <Globe size={20} className="text-slate-600 shrink-0" />
+                      <div>
+                        <div className="text-sm font-bold leading-tight">
+                          Continue on Web
+                        </div>
+                        <div className="text-[11px] font-medium text-slate-500 mt-0.5">
+                          Stay here and view the web card immediately
+                        </div>
+                      </div>
+                    </div>
+                  </button>
+                </div>
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </motion.div>
     </div>
   );

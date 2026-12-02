@@ -1,6 +1,10 @@
 import { connectDB } from "../config/db";
 import { firestoreDb } from "../config/firebase";
 import companyService from "./company.service";
+import {
+  extractSocialLinksMap,
+  buildFlatSocialUpdates,
+} from "../../lib/socialLinks";
 
 const cardService = {
   async getCardBySlug(slug) {
@@ -58,6 +62,14 @@ const cardService = {
       }
     }
 
+    if (card) {
+      const normalizedSocials = extractSocialLinksMap(card);
+      card = {
+        ...card,
+        ...normalizedSocials,
+      };
+    }
+
     return card;
   },
 
@@ -111,8 +123,11 @@ const cardService = {
 
     const existing = await collection.findOne({ userId });
 
+    const flatSocialUpdates = buildFlatSocialUpdates(cardData);
+
     const cardDoc = {
       ...cardData,
+      ...flatSocialUpdates,
       userId,
       updatedAt: new Date(),
     };

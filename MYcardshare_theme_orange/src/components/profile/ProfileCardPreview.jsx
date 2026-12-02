@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
+import { getOrderedSocials } from "../../lib/socialLinks";
 import {
   Mail,
   Phone,
@@ -222,17 +223,7 @@ END:VCARD`;
     facebook: "/uploads/icons/facebook.png",
   };
 
-  const socials = [
-    { id: "whatsapp", value: data.whatsapp },
-    { id: "linkedin", value: data.linkedin },
-    { id: "instagram", value: data.instagram },
-    { id: "twitter", value: data.twitter },
-    { id: "facebook", value: data.facebook },
-    { id: "github", value: data.github },
-    { id: "youtube", value: data.youtube },
-    { id: "website", value: data.website },
-    { id: "calendly", value: data.calendly },
-  ].filter((s) => s.value);
+  const socials = getOrderedSocials(data);
 
   return (
     <motion.div

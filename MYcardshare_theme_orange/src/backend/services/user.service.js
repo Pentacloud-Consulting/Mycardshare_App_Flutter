@@ -4,6 +4,7 @@ import cardService from "./card.service";
 import storageService from "./storage.service";
 import companyService from "./company.service";
 import { AppError } from "../utils/api-adapter";
+import { buildFlatSocialUpdates } from "../../lib/socialLinks";
 
 const userService = {
   async getUser(uid) {
@@ -152,6 +153,8 @@ const userService = {
         experience: data.experience,
         resumeUrl: data.resumeUrl,
         brochureUrl: data.brochureUrl,
+        socialLinks: data.socialLinks,
+        ...buildFlatSocialUpdates(data),
         lastUpdated: new Date(),
       };
 

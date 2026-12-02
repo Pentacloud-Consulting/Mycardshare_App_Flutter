@@ -256,6 +256,34 @@ class WalletService {
     return false;
   }
 
+  /// Sanitizes userId for Google Wallet genericObject resource ID
+  static String _sanitizeObjectSuffix(dynamic rawId, String fallbackSlug) {
+    final base = (rawId?.toString().trim().isNotEmpty == true)
+        ? rawId.toString().trim()
+        : fallbackSlug;
+    final clean = base.replaceAll(RegExp(r'[^a-zA-Z0-9_.-]'), '_');
+    return clean.isNotEmpty ? clean : 'card_${DateTime.now().millisecondsSinceEpoch}';
+  }
+
+  /// Keeps only public HTTPS image URLs (drops file://, local paths, base64, http://)
+  /// and verifies reachability quickly so Google Wallet doesn't 400 on 404 assets.
+  static Future<String> _resolvePublicImageForWallet(dynamic rawUrl) async {
+    final s = rawUrl?.toString().trim() ?? '';
+    if (s.isEmpty || !s.startsWith('https://')) return '';
+    final uri = Uri.tryParse(s);
+    if (uri == null || uri.host.isEmpty || uri.host.contains('localhost') || uri.host.contains('10.0.2.2')) {
+      return '';
+    }
+    try {
+      final head = await http.head(uri).timeout(const Duration(seconds: 3));
+      if (head.statusCode >= 200 && head.statusCode < 400) {
+        final ct = (head.headers['content-type'] ?? '').toLowerCase();
+        if (ct.isEmpty || ct.startsWith('image/')) return s;
+      }
+    } catch (_) {}
+    return '';
+  }
+
   // ─────────────────────────────────────────────────────────────
   // 1. ADD TO GOOGLE WALLET
   // ─────────────────────────────────────────────────────────────
@@ -272,43 +300,57 @@ class WalletService {
       profile: profile,
       publicProfile: publicProfile,
     );
-    final slug = data['cardSlug'] as String;
+    final slug = (data['cardSlug']?.toString().trim().isNotEmpty == true)
+        ? data['cardSlug'].toString().trim()
+        : 'card';
     final publicCardUrl = 'https://mycardshare.com/card/$slug';
     data['publicCardUrl'] = publicCardUrl;
 
+    final safeUserId = _sanitizeObjectSuffix(data['userId'], slug);
+    final resolvedTitle = (data['jobTitle']?.toString().trim().isNotEmpty == true)
+        ? data['jobTitle'].toString().trim()
+        : 'Digital Business Card';
+    final resolvedCompany = (data['companyName']?.toString().trim().isNotEmpty == true)
+        ? data['companyName'].toString().trim()
+        : 'My Card Share';
+
+    // Validate image URLs in parallel before calling Google Wallet backend
+    final imgs = await Future.wait([
+      _resolvePublicImageForWallet(data['avatarUrl']),
+      _resolvePublicImageForWallet(data['bannerUrl']),
+    ]);
+    final validAvatarUrl = imgs[0];
+    final validBannerUrl = imgs[1];
+
+    // Match Web Version (/api/wallet/google in IndividualDashboard.jsx) payload
     final cardPayload = {
-      'userId': data['userId'],
+      'userId': safeUserId,
       'cardSlug': slug,
-      'slug': slug,
-      'fullName': data['fullName'] ?? 'Card Member',
-      'name': data['fullName'] ?? 'Card Member',
-      'jobTitle': data['jobTitle'] ?? '',
-      'title': data['jobTitle'] ?? '',
-      'companyName': data['companyName'] ?? '',
-      'company': data['companyName'] ?? '',
-      'workEmail': data['workEmail'] ?? '',
-      'email': data['workEmail'] ?? '',
-      'workPhone': data['workPhone'] ?? '',
-      'phone': data['workPhone'] ?? '',
-      'website': data['website'] ?? '',
+      'fullName': (data['fullName']?.toString().trim().isNotEmpty == true)
+          ? data['fullName'].toString().trim()
+          : 'Card Member',
+      'jobTitle': resolvedTitle,
+      'companyName': resolvedCompany,
+      'workEmail': data['workEmail']?.toString().trim() ?? '',
+      'workPhone': data['workPhone']?.toString().trim() ?? '',
+      'website': data['website']?.toString().trim() ?? '',
+      'address': data['location']?.toString().trim() ?? '',
       'themeColor': normalizeThemeColor(data['themeColor']?.toString()),
-      'avatarUrl': data['avatarUrl'] ?? '',
-      'bannerUrl': data['bannerUrl'] ?? '',
-      'bio': data['bio'] ?? '',
+      'avatarUrl': validAvatarUrl,
+      'bannerUrl': validBannerUrl,
       'publicCardUrl': publicCardUrl,
     };
 
     String? saveUrl;
     String? backendError;
 
-    // ── 1. Backend se Google Wallet save link lo (/api/wallet/google, fallback /api/sync/wallet) ──
-    try {
-      debugPrint('🎟️ [WalletService] Requesting Google Wallet saveUrl from backend...');
+    // ── 1. Backend se Google Wallet save link lo (/api/wallet/google — same as Web) ──
+    Future<String?> requestGooglePass(Map<String, dynamic> payload) async {
       final response = await http.post(
         Uri.parse('https://mycardshare.com/api/wallet/google'),
         headers: headers,
-        body: jsonEncode(cardPayload),
-      ).timeout(const Duration(seconds: 12));
+        body: jsonEncode(payload),
+      ).timeout(const Duration(seconds: 15));
 
       if (response.statusCode == 200) {
         final resJson = jsonDecode(response.body) as Map<String, dynamic>;
@@ -316,11 +358,11 @@ class WalletService {
         final errCode = resJson['error']?['code']?.toString() ?? '';
         final errMsg = resJson['error']?['message']?.toString();
         if (ok) {
-          saveUrl = _extractString(resJson, [
+          final found = _extractString(resJson, [
             'data.saveUrl', 'saveUrl', 'data.url', 'url',
             'data.addToWalletUrl', 'addToWalletUrl', 'data.walletUrl', 'walletUrl',
           ]);
-          debugPrint('🎟️ [WalletService] Backend returned Google Wallet saveUrl: $saveUrl');
+          if (found != null && found.isNotEmpty) return found;
         } else {
           backendError = errMsg;
           debugPrint('⚠️ [WalletService] /api/wallet/google error: $errCode ($errMsg)');
@@ -328,7 +370,7 @@ class WalletService {
             throw WalletException(
               title: 'Google Wallet Not Available',
               message: errMsg ?? 'Google Wallet API permission is missing on the server.',
-              cardUrl: 'https://mycardshare.com/card/$slug',
+              cardUrl: publicCardUrl,
             );
           }
         }
@@ -338,6 +380,23 @@ class WalletService {
           backendError = errJson['error']?['message']?.toString();
         } catch (_) {}
         debugPrint('⚠️ [WalletService] /api/wallet/google status ${response.statusCode}: ${response.body}');
+      }
+      return null;
+    }
+
+    try {
+      debugPrint('🎟️ [WalletService] Requesting Google Wallet saveUrl from /api/wallet/google...');
+      saveUrl = await requestGooglePass(cardPayload);
+
+      // Retry without avatar/banner if image fetch/format rejected the first call
+      if ((saveUrl == null || saveUrl.isEmpty) &&
+          (validAvatarUrl.isNotEmpty || validBannerUrl.isNotEmpty)) {
+        debugPrint('🎟️ [WalletService] Retrying /api/wallet/google without images...');
+        saveUrl = await requestGooglePass({
+          ...cardPayload,
+          'avatarUrl': '',
+          'bannerUrl': '',
+        });
       }
     } catch (e) {
       if (e is WalletException) rethrow;

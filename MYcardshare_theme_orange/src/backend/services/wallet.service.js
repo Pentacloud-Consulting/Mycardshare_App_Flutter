@@ -388,6 +388,10 @@ const walletService = {
       },
     ].filter(Boolean);
 
+    const resolvedCompany = (cardData.companyName || "").trim() || "My Card Share";
+    const resolvedTitle = (cardData.jobTitle || "").trim();
+    const resolvedName = (cardData.fullName || "").trim() || "Professional";
+
     const genericObject = {
       id: objectId,
       classId: classId,
@@ -396,29 +400,33 @@ const walletService = {
       cardTitle: {
         defaultValue: {
           language: "en-US",
-          value: cardData.companyName || "Business Card",
+          value: resolvedCompany,
         },
       },
-      // Job title goes just above the big name so it reads like a
-      // real business card: "Designer → Saad Khan".
-      subheader: {
-        defaultValue: {
-          language: "en-US",
-          value: cardData.jobTitle || "",
-        },
-      },
+      // Job title goes just above the big name; omit when empty because Google
+      // Wallet rejects empty LocalizedString values with 400.
+      ...(resolvedTitle
+        ? {
+            subheader: {
+              defaultValue: {
+                language: "en-US",
+                value: resolvedTitle,
+              },
+            },
+          }
+        : {}),
       // Primary, largest text on the card.
       header: {
         defaultValue: {
           language: "en-US",
-          value: cardData.fullName || "Professional",
+          value: resolvedName,
         },
       },
       textModulesData,
       linksModuleData: linkUris.length ? { uris: linkUris } : undefined,
       barcode: {
         type: "QR_CODE",
-        value: cardData.publicCardUrl || "https://example.com",
+        value: cardData.publicCardUrl || "https://mycardshare.com",
         alternateText: "Scan to view full card",
       },
       hexBackgroundColor: formatHexColor(cardData.themeColor),

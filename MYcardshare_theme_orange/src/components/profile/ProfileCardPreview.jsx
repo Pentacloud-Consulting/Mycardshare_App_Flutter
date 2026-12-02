@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { getOrderedSocials } from "../../lib/socialLinks";
+import { getOrderedSocials, resolveSocialUrl } from "../../lib/socialLinks";
 import {
   Mail,
   Phone,
@@ -47,42 +47,6 @@ function QRPreview({ url }) {
     );
 
   return <img src={src} className="w-32 h-32" alt="QR Code" />;
-}
-
-/** Resolve a user-entered value into a working URL */
-function resolveSocialUrl(id, raw) {
-  if (!raw) return null;
-  const val = String(raw).trim();
-  if (!val) return null;
-
-  if (id === "whatsapp") {
-    const digits = val.replace(/[^0-9]/g, "");
-    return digits ? `https://wa.me/${digits}` : null;
-  }
-
-  // Already starts with full protocol
-  if (val.startsWith("http://") || val.startsWith("https://")) {
-    return val;
-  }
-
-  // If starts with domain without protocol e.g. "instagram.com/...", "facebook.com/..."
-  if (/^(www\.)?(instagram\.com|facebook\.com|x\.com|twitter\.com|github\.com|youtube\.com|linkedin\.com|calendly\.com)/i.test(val)) {
-    return `https://${val.replace(/^www\./i, "")}`;
-  }
-
-  const bases = {
-    linkedin: "https://linkedin.com/in/",
-    twitter: "https://x.com/",
-    instagram: "https://instagram.com/",
-    github: "https://github.com/",
-    youtube: "https://youtube.com/@",
-    website: "https://",
-    calendly: "https://calendly.com/",
-    facebook: "https://facebook.com/",
-  };
-
-  const clean = val.replace(/^@/, "").replace(/^\/+/, "");
-  return (bases[id] || "https://") + clean;
 }
 
 function getStatusColor(status, fallback) {

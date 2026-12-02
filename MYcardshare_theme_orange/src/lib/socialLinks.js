@@ -8,6 +8,9 @@ export const SOCIAL_PLATFORM_IDS = [
   "youtube",
   "website",
   "calendly",
+  "telegram",
+  "pinterest",
+  "portfolio",
 ];
 
 const SYNCED_FLAT_SOCIAL_KEYS = [
@@ -19,6 +22,9 @@ const SYNCED_FLAT_SOCIAL_KEYS = [
   "github",
   "youtube",
   "calendly",
+  "telegram",
+  "pinterest",
+  "portfolio",
 ];
 
 const PLATFORM_ALIASES = {
@@ -27,6 +33,7 @@ const PLATFORM_ALIASES = {
   linkedin: "linkedin",
   instagram: "instagram",
   ig: "instagram",
+  insta: "instagram",
   twitter: "twitter",
   x: "twitter",
   "x (twitter)": "twitter",
@@ -40,6 +47,25 @@ const PLATFORM_ALIASES = {
   site: "website",
   url: "website",
   calendly: "calendly",
+  telegram: "telegram",
+  tg: "telegram",
+  pinterest: "pinterest",
+  portfolio: "portfolio",
+};
+
+const DISPLAY_PLATFORM_NAMES = {
+  whatsapp: "WhatsApp",
+  linkedin: "LinkedIn",
+  instagram: "Instagram",
+  twitter: "X (Twitter)",
+  facebook: "Facebook",
+  github: "GitHub",
+  youtube: "YouTube",
+  website: "Website",
+  calendly: "Calendly",
+  telegram: "Telegram",
+  pinterest: "Pinterest",
+  portfolio: "Portfolio",
 };
 
 /**
@@ -97,20 +123,30 @@ function parseSocialLinksCollection(socialLinks) {
 }
 
 /**
- * Resolves social URLs for display, preferring entries from `data.socialLinks`
- * (used by mobile app saves) while falling back to top-level flat fields
- * (used by web dashboard edits).
+ * Resolves social URLs for display, checking `data.socialLinks`, alternative
+ * aliases (`socials`, `social_links`, `links`), and top-level flat fields.
  */
 export function extractSocialLinksMap(data) {
   const result = {};
   if (!data || typeof data !== "object") return result;
 
-  const fromCollection = parseSocialLinksCollection(data.socialLinks);
+  const collections = [
+    data.socialLinks,
+    data.socials,
+    data.social_links,
+    data.socialMedia,
+    data.links,
+  ];
+
+  const mergedCollection = {};
+  for (const col of collections) {
+    Object.assign(mergedCollection, parseSocialLinksCollection(col));
+  }
 
   for (const id of SOCIAL_PLATFORM_IDS) {
     const flatValue =
       typeof data[id] === "string" ? data[id].trim() : "";
-    const resolved = fromCollection[id] || flatValue;
+    const resolved = mergedCollection[id] || flatValue;
     if (resolved) {
       result[id] = resolved;
     }
@@ -163,6 +199,20 @@ export function buildFlatSocialUpdates(cardData) {
 }
 
 /**
+ * Builds a `[{ platform, url }]` array from flat social fields (used when the
+ * web portal saves flat social inputs so mobile/web remain synchronized).
+ */
+export function buildSocialLinksArrayFromData(data) {
+  const map = extractSocialLinksMap(data);
+  return Object.entries(map)
+    .filter(([id, val]) => id !== "website" && Boolean(val))
+    .map(([id, url]) => ({
+      platform: DISPLAY_PLATFORM_NAMES[id] || id,
+      url,
+    }));
+}
+
+/**
  * Returns the ordered `{ id, value }` list expected by public card views
  * and previews.
  */
@@ -172,4 +222,47 @@ export function getOrderedSocials(data) {
     id,
     value: map[id] || "",
   })).filter((s) => Boolean(s.value));
+}
+
+/**
+ * Resolves a stored handle, phone number, or URL into a clickable target URL.
+ */
+export function resolveSocialUrl(id, raw) {
+  if (!raw) return null;
+  const val = String(raw).trim();
+  if (!val) return null;
+
+  if (val.startsWith("http://") || val.startsWith("https://")) {
+    return val;
+  }
+
+  if (id === "whatsapp") {
+    const digits = val.replace(/[^0-9]/g, "");
+    return digits ? `https://wa.me/${digits}` : null;
+  }
+
+  if (
+    /^(www\.)?(instagram\.com|facebook\.com|x\.com|twitter\.com|github\.com|youtube\.com|linkedin\.com|calendly\.com|t\.me|pinterest\.com)/i.test(
+      val
+    )
+  ) {
+    return `https://${val.replace(/^www\./i, "")}`;
+  }
+
+  const bases = {
+    linkedin: "https://linkedin.com/in/",
+    twitter: "https://x.com/",
+    instagram: "https://instagram.com/",
+    github: "https://github.com/",
+    youtube: "https://youtube.com/@",
+    website: "https://",
+    calendly: "https://calendly.com/",
+    facebook: "https://facebook.com/",
+    telegram: "https://t.me/",
+    pinterest: "https://pinterest.com/",
+    portfolio: "https://",
+  };
+
+  const clean = val.replace(/^@/, "").replace(/^\/+/, "");
+  return (bases[id] || "https://") + clean;
 }

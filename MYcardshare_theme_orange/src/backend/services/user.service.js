@@ -4,7 +4,10 @@ import cardService from "./card.service";
 import storageService from "./storage.service";
 import companyService from "./company.service";
 import { AppError } from "../utils/api-adapter";
-import { buildFlatSocialUpdates } from "../../lib/socialLinks";
+import {
+  buildFlatSocialUpdates,
+  buildSocialLinksArrayFromData,
+} from "../../lib/socialLinks";
 
 const userService = {
   async getUser(uid) {
@@ -101,6 +104,26 @@ const userService = {
       }
     }
 
+    const hasFlatSocialUpdate = [
+      "whatsapp",
+      "linkedin",
+      "instagram",
+      "twitter",
+      "facebook",
+      "github",
+      "youtube",
+      "calendly",
+    ].some((key) => data[key] !== undefined);
+
+    let syncedSocialLinks = data.socialLinks;
+    if (syncedSocialLinks === undefined && hasFlatSocialUpdate) {
+      syncedSocialLinks = buildSocialLinksArrayFromData({
+        ...existingUser,
+        ...data,
+      });
+      firestoreData.socialLinks = syncedSocialLinks;
+    }
+
     await firestoreDb
       .collection("users")
       .doc(uid)
@@ -153,7 +176,7 @@ const userService = {
         experience: data.experience,
         resumeUrl: data.resumeUrl,
         brochureUrl: data.brochureUrl,
-        socialLinks: data.socialLinks,
+        socialLinks: syncedSocialLinks,
         ...buildFlatSocialUpdates(data),
         lastUpdated: new Date(),
       };

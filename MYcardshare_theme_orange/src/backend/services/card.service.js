@@ -25,7 +25,8 @@ const cardService = {
       card = await db.collection("cards").findOne({ userId: slug });
     }
 
-    // If not found, try Firestore fallback
+    // If not found, try Firestore users or employees fallback
+    let firestoreProfileFallback = null;
     if (!card && firestoreDb) {
       try {
         const uSnap = await firestoreDb
@@ -34,8 +35,41 @@ const cardService = {
           .limit(1)
           .get();
         if (!uSnap.empty) {
-          const uid = uSnap.docs[0].id;
-          card = await db.collection("cards").findOne({ userId: uid });
+          const doc = uSnap.docs[0];
+          firestoreProfileFallback = { id: doc.id, ...doc.data() };
+          card = await db.collection("cards").findOne({ userId: doc.id });
+        }
+
+        if (!card) {
+          const empSnap = await firestoreDb
+            .collectionGroup("employees")
+            .where("cardSlug", "==", cleanSlug)
+            .limit(1)
+            .get();
+          if (!empSnap.empty) {
+            const doc = empSnap.docs[0];
+            firestoreProfileFallback = firestoreProfileFallback || {
+              id: doc.id,
+              ...doc.data(),
+            };
+            card = await db.collection("cards").findOne({ userId: doc.id });
+          }
+        }
+
+        if (!card && firestoreProfileFallback) {
+          card = {
+            ...firestoreProfileFallback,
+            userId: firestoreProfileFallback.userId || firestoreProfileFallback.id,
+            cardSlug: firestoreProfileFallback.cardSlug || cleanSlug,
+            phone: firestoreProfileFallback.phone || firestoreProfileFallback.phoneNumber || "",
+            website: firestoreProfileFallback.website || firestoreProfileFallback.websiteUrl || "",
+            bio: firestoreProfileFallback.bio || firestoreProfileFallback.shortBio || "",
+            avatarUrl: firestoreProfileFallback.avatarUrl || firestoreProfileFallback.profilePhoto || "",
+            bannerUrl: firestoreProfileFallback.bannerUrl || firestoreProfileFallback.bannerPhoto || "",
+            cardStatus:
+              firestoreProfileFallback.cardStatus ||
+              (firestoreProfileFallback.isPublished === false ? "Draft" : "Published"),
+          };
         }
       } catch (e) {
         console.warn("Could not fetch card from Firestore fallback", e);
@@ -43,15 +77,43 @@ const cardService = {
     }
 
     // Backfill socialLinks from Firestore user doc if MongoDB card has none yet
-    if (card && card.userId && firestoreDb) {
+    if (card && firestoreDb) {
       const currentSocials = extractSocialLinksMap(card);
       if (Object.keys(currentSocials).length === 0) {
         try {
-          const uSnap = await firestoreDb.collection("users").doc(card.userId).get();
-          if (uSnap.exists) {
-            const uData = uSnap.data() || {};
-            if (Array.isArray(uData.socialLinks) && uData.socialLinks.length > 0) {
-              card.socialLinks = uData.socialLinks;
+          const candidateDocs = [];
+          if (card.userId) {
+            const byUid = await firestoreDb.collection("users").doc(String(card.userId)).get();
+            if (byUid.exists) candidateDocs.push(byUid.data());
+          }
+          if (cleanSlug) {
+            const bySlug = await firestoreDb
+              .collection("users")
+              .where("cardSlug", "==", cleanSlug)
+              .limit(1)
+              .get();
+            if (!bySlug.empty) candidateDocs.push(bySlug.docs[0].data());
+          }
+          const rawEmail = String(card.email || card.workEmail || "").trim().toLowerCase();
+          if (rawEmail) {
+            const emailDocId = rawEmail.replace(/[^a-z0-9]/g, "_");
+            const byEmail = await firestoreDb.collection("users").doc(emailDocId).get();
+            if (byEmail.exists) candidateDocs.push(byEmail.data());
+          }
+
+          for (const fsData of candidateDocs) {
+            if (!fsData) continue;
+            const fsSocials = extractSocialLinksMap(fsData);
+            if (Object.keys(fsSocials).length > 0) {
+              card = {
+                ...card,
+                ...fsSocials,
+                socialLinks:
+                  Array.isArray(fsData.socialLinks) && fsData.socialLinks.length > 0
+                    ? fsData.socialLinks
+                    : card.socialLinks,
+              };
+              break;
             }
           }
         } catch (e) {

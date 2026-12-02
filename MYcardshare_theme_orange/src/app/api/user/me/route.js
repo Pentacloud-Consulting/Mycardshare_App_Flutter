@@ -3,8 +3,10 @@ import { NextResponse } from "next/server";
 import { apiAdapter } from "@/backend/utils/api-adapter";
 import { resolveAuth } from "@/backend/middleware/auth-handler";
 import userService from "@/backend/services/user.service";
+import cardService from "@/backend/services/card.service";
 import companyService from "@/backend/services/company.service";
 import { success } from "@/backend/utils/apiResponse";
+import { extractSocialLinksMap } from "@/lib/socialLinks";
 
 export const GET = apiAdapter(async (request) => {
   const context = await resolveAuth(request);
@@ -14,6 +16,53 @@ export const GET = apiAdapter(async (request) => {
       { success: false, error: "Profile not found" },
       { status: 404 },
     );
+  }
+
+  // Merge socialLinks from MongoDB card if Firestore lacks them or card is newer
+  try {
+    const card = await cardService.getCardByUserId(context.uid);
+    const mergedUserSocials = extractSocialLinksMap(context.user);
+    const cardSocials = extractSocialLinksMap(card);
+
+    if (card) {
+      const hasUserArray =
+        Array.isArray(context.user.socialLinks) && context.user.socialLinks.length > 0;
+      const hasCardArray =
+        Array.isArray(card.socialLinks) && card.socialLinks.length > 0;
+
+      if (Object.keys(cardSocials).length > 0) {
+        const userUpdatedMs = context.user.updatedAt?.toMillis
+          ? context.user.updatedAt.toMillis()
+          : context.user.updatedAt
+            ? new Date(context.user.updatedAt).getTime()
+            : 0;
+        const cardUpdatedMs = card.updatedAt ? new Date(card.updatedAt).getTime() : 0;
+
+        if (
+          Object.keys(mergedUserSocials).length === 0 ||
+          (cardUpdatedMs && userUpdatedMs && cardUpdatedMs >= userUpdatedMs)
+        ) {
+          Object.assign(context.user, cardSocials);
+          if (hasCardArray) {
+            context.user.socialLinks = card.socialLinks;
+          }
+        } else {
+          Object.assign(context.user, mergedUserSocials);
+        }
+      } else if (Object.keys(mergedUserSocials).length > 0) {
+        Object.assign(context.user, mergedUserSocials);
+      }
+
+      if (!hasUserArray && hasCardArray) {
+        context.user.socialLinks = card.socialLinks;
+      }
+    } else if (Object.keys(mergedUserSocials).length > 0) {
+      Object.assign(context.user, mergedUserSocials);
+    }
+  } catch (e) {
+    const fallbackSocials = extractSocialLinksMap(context.user);
+    Object.assign(context.user, fallbackSocials);
+    console.warn("[User/Me] Could not merge card social links:", e?.message || e);
   }
 
   // Inject workspace branding if user belongs to a company

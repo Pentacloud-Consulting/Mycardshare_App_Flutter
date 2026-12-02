@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { useAuth } from "@/lib/auth-context";
+import { extractSocialLinksMap } from "@/lib/socialLinks";
 import {
   User,
   Mail,
@@ -83,27 +84,28 @@ const EMPTY_FORM = {
 
 function mapUserDataToForm(userData) {
   if (!userData) return EMPTY_FORM;
+  const socials = extractSocialLinksMap(userData);
   return {
     name: userData.fullName || "",
     title: userData.jobTitle || "",
     company: userData.companyName || "",
     email: userData.workEmail || userData.email || "",
     phone: userData.workPhone || userData.phoneNumber || "",
-    website: userData.website || "",
-    linkedin: userData.linkedin || "",
+    website: socials.website || userData.website || "",
+    linkedin: socials.linkedin || userData.linkedin || "",
     city: userData.city || "",
     country: userData.country || "",
     address: userData.address || "",
     bio: userData.bio || "",
     avatarUrl: userData.avatarUrl || "",
     bannerUrl: userData.bannerUrl || "",
-    whatsapp: userData.whatsapp || "",
-    instagram: userData.instagram || "",
-    twitter: userData.twitter || "",
-    facebook: userData.facebook || "",
-    github: userData.github || "",
-    youtube: userData.youtube || "",
-    calendly: userData.calendly || "",
+    whatsapp: socials.whatsapp || userData.whatsapp || "",
+    instagram: socials.instagram || userData.instagram || "",
+    twitter: socials.twitter || userData.twitter || "",
+    facebook: socials.facebook || userData.facebook || "",
+    github: socials.github || userData.github || "",
+    youtube: socials.youtube || userData.youtube || "",
+    calendly: socials.calendly || userData.calendly || "",
     networkingStatus: userData.networkingStatus || "Actively Networking",
     focusAreas: userData.focusAreas || "",
     cardStatus: userData.cardStatus || "Draft",

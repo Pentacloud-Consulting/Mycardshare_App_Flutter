@@ -94,6 +94,7 @@ flutter:
     - assets/images/logo/
     - assets/images/Pics/
     - assets/icons/
+    - assets/icons/icons_png/
     - assets/data/
     - assets/fonts/
 

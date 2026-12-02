@@ -65,43 +65,35 @@ class CardSocialRow extends StatelessWidget {
     );
   }
 
+  Widget _buildAssetCircle(String path) {
+    return ClipOval(
+      child: Image.asset(
+        path,
+        width: 32,
+        height: 32,
+        fit: BoxFit.cover,
+      ),
+    );
+  }
+
   Widget _buildPlatformIconWidget(String platform) {
     final p = platform.toLowerCase();
     if (p.contains('linkedin')) {
-      return const FaIcon(FontAwesomeIcons.linkedinIn, color: Color(0xFF0A66C2), size: 20);
+      return _buildAssetCircle('assets/icons/icons_png/linkedin.png');
     } else if (p.contains('instagram')) {
-      return ShaderMask(
-        shaderCallback: (Rect bounds) {
-          return const LinearGradient(
-            colors: [
-              Color(0xFF405DE6),
-              Color(0xFF833AB4),
-              Color(0xFFC13584),
-              Color(0xFFE1306C),
-              Color(0xFFFD1D1D),
-              Color(0xFFF77737),
-              Color(0xFFFCCC63),
-            ],
-            begin: Alignment.bottomLeft,
-            end: Alignment.topRight,
-          ).createShader(bounds);
-        },
-        child: const FaIcon(
-          FontAwesomeIcons.instagram,
-          color: Colors.white,
-          size: 22,
-        ),
-      );
+      return _buildAssetCircle('assets/icons/icons_png/instagram.png');
     } else if (p.contains('whatsapp')) {
-      return const FaIcon(FontAwesomeIcons.whatsapp, color: Color(0xFF25D366), size: 22);
+      return _buildAssetCircle('assets/icons/icons_png/whatsapp.png');
     } else if (p.contains('github')) {
-      return const FaIcon(FontAwesomeIcons.github, color: Color(0xFF181717), size: 21);
+      return _buildAssetCircle('assets/icons/icons_png/github.png');
     } else if (p.contains('twitter') || p.contains('x')) {
-      return const FaIcon(FontAwesomeIcons.xTwitter, color: Color(0xFF000000), size: 20);
+      return _buildAssetCircle('assets/icons/icons_png/x_twitter.png');
     } else if (p.contains('youtube')) {
-      return const FaIcon(FontAwesomeIcons.youtube, color: Color(0xFFFF0000), size: 20);
+      return _buildAssetCircle('assets/icons/icons_png/youtube.png');
     } else if (p.contains('facebook')) {
-      return const FaIcon(FontAwesomeIcons.facebookF, color: Color(0xFF1877F2), size: 20);
+      return _buildAssetCircle('assets/icons/icons_png/facebook.png');
+    } else if (p.contains('calendly')) {
+      return _buildAssetCircle('assets/icons/icons_png/calendly.png');
     } else if (p.contains('pinterest')) {
       return const FaIcon(FontAwesomeIcons.pinterest, color: Color(0xFFBD081C), size: 20);
     } else if (p.contains('telegram')) {
@@ -109,7 +101,7 @@ class CardSocialRow extends StatelessWidget {
     } else if (p.contains('portfolio')) {
       return const Icon(Icons.folder_shared_rounded, color: Color(0xFF8B5CF6), size: 22);
     } else {
-      return const FaIcon(FontAwesomeIcons.globe, color: Color(0xFFD4642C), size: 20);
+      return _buildAssetCircle('assets/icons/icons_png/website.png');
     }
   }
 

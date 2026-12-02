@@ -211,16 +211,25 @@ class ProfileSocialLinks extends StatelessWidget {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Container(
-                    width: 32,
-                    height: 32,
-                    decoration: BoxDecoration(
-                      color: info.backgroundColor,
-                      gradient: info.gradient,
-                      shape: BoxShape.circle,
+                  if (info.assetPath != null)
+                    ClipOval(
+                      child: Image.asset(
+                        info.assetPath!,
+                        width: 34,
+                        height: 34,
+                        fit: BoxFit.cover,
+                      ),
+                    )
+                  else
+                    Container(
+                      width: 32,
+                      height: 32,
+                      decoration: BoxDecoration(
+                        color: info.backgroundColor,
+                        shape: BoxShape.circle,
+                      ),
+                      child: Center(child: info.icon),
                     ),
-                    child: Center(child: info.icon),
-                  ),
                   const SizedBox(height: 4),
                   Text(
                     platform,
@@ -260,39 +269,21 @@ class ProfileSocialLinks extends StatelessWidget {
   _PlatformStyle _getPlatformStyle(String platform) {
     final p = platform.toLowerCase();
     if (p.contains('linkedin')) {
-      return _PlatformStyle(
-        icon: const FaIcon(FontAwesomeIcons.linkedinIn, color: Colors.white, size: 16),
-        backgroundColor: const Color(0xFF0A66C2),
-      );
+      return _PlatformStyle(assetPath: 'assets/icons/icons_png/linkedin.png');
     } else if (p.contains('instagram')) {
-      return _PlatformStyle(
-        icon: const FaIcon(FontAwesomeIcons.instagram, color: Colors.white, size: 16),
-        gradient: const LinearGradient(
-          colors: [Color(0xFF833AB4), Color(0xFFFD1D1D), Color(0xFFF77737)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-      );
+      return _PlatformStyle(assetPath: 'assets/icons/icons_png/instagram.png');
     } else if (p.contains('whatsapp')) {
-      return _PlatformStyle(
-        icon: const FaIcon(FontAwesomeIcons.whatsapp, color: Colors.white, size: 16),
-        backgroundColor: const Color(0xFF25D366),
-      );
+      return _PlatformStyle(assetPath: 'assets/icons/icons_png/whatsapp.png');
     } else if (p.contains('github')) {
-      return _PlatformStyle(
-        icon: const FaIcon(FontAwesomeIcons.github, color: Colors.white, size: 16),
-        backgroundColor: const Color(0xFF181717),
-      );
+      return _PlatformStyle(assetPath: 'assets/icons/icons_png/github.png');
     } else if (p.contains('twitter') || p.contains('x')) {
-      return _PlatformStyle(
-        icon: const FaIcon(FontAwesomeIcons.xTwitter, color: Colors.white, size: 15),
-        backgroundColor: const Color(0xFF000000),
-      );
+      return _PlatformStyle(assetPath: 'assets/icons/icons_png/x_twitter.png');
     } else if (p.contains('youtube')) {
-      return _PlatformStyle(
-        icon: const FaIcon(FontAwesomeIcons.youtube, color: Colors.white, size: 15),
-        backgroundColor: const Color(0xFFFF0000),
-      );
+      return _PlatformStyle(assetPath: 'assets/icons/icons_png/youtube.png');
+    } else if (p.contains('facebook')) {
+      return _PlatformStyle(assetPath: 'assets/icons/icons_png/facebook.png');
+    } else if (p.contains('calendly')) {
+      return _PlatformStyle(assetPath: 'assets/icons/icons_png/calendly.png');
     } else if (p.contains('pinterest')) {
       return _PlatformStyle(
         icon: const FaIcon(FontAwesomeIcons.pinterest, color: Colors.white, size: 15),
@@ -303,34 +294,26 @@ class ProfileSocialLinks extends StatelessWidget {
         icon: const FaIcon(FontAwesomeIcons.telegram, color: Colors.white, size: 15),
         backgroundColor: const Color(0xFF26A5E4),
       );
-    } else if (p.contains('facebook')) {
-      return _PlatformStyle(
-        icon: const FaIcon(FontAwesomeIcons.facebookF, color: Colors.white, size: 15),
-        backgroundColor: const Color(0xFF1877F2),
-      );
     } else if (p.contains('portfolio')) {
       return _PlatformStyle(
         icon: const Icon(Icons.folder_shared_rounded, color: Colors.white, size: 16),
         backgroundColor: const Color(0xFF8B5CF6),
       );
     } else {
-      return _PlatformStyle(
-        icon: const Icon(Icons.language_rounded, color: Colors.white, size: 16),
-        backgroundColor: const Color(0xFFD4642C),
-      );
+      return _PlatformStyle(assetPath: 'assets/icons/icons_png/website.png');
     }
   }
 }
 
 class _PlatformStyle {
-  final Widget icon;
+  final String? assetPath;
+  final Widget? icon;
   final Color? backgroundColor;
-  final Gradient? gradient;
 
   _PlatformStyle({
-    required this.icon,
+    this.assetPath,
+    this.icon,
     this.backgroundColor,
-    this.gradient,
   });
 }
 

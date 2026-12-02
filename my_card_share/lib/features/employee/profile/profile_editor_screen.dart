@@ -55,6 +55,8 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
   late String _uid;
   String? _bannerImagePath;
   String? _profileImagePath;
+  bool _hasEditedAvatar = false;
+  bool _hasEditedBanner = false;
   final ImagePicker _picker = ImagePicker();
 
   @override
@@ -157,7 +159,12 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
     _companyController.addListener(() => setState(() {}));
 
     EmployeeBannerFetchService.instance.fetchEnterpriseBrand().then((data) {
-      if (mounted && data != null && data.isBannerLocked && data.lockedBannerUrl != null && data.lockedBannerUrl!.isNotEmpty) {
+      if (mounted &&
+          !_hasEditedBanner &&
+          data != null &&
+          data.isBannerLocked &&
+          data.lockedBannerUrl != null &&
+          data.lockedBannerUrl!.isNotEmpty) {
         setState(() {
           _bannerImagePath = data.lockedBannerUrl;
         });
@@ -221,11 +228,11 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
           if (_slugController.text.isEmpty && card['cardSlug'] != null && card['cardSlug'].toString().isNotEmpty) {
             _slugController.text = card['cardSlug'].toString();
           }
-          if (card['avatarUrl'] != null && card['avatarUrl'].toString().isNotEmpty) {
+          if (!_hasEditedAvatar && card['avatarUrl'] != null && card['avatarUrl'].toString().isNotEmpty) {
             _profileImagePath = ImageUrlFormatter.format(card['avatarUrl'].toString());
           }
           final rawBanner = (card['bannerUrl'] ?? company?['companyBanner'])?.toString();
-          if (rawBanner != null && rawBanner.isNotEmpty) {
+          if (!_hasEditedBanner && rawBanner != null && rawBanner.isNotEmpty) {
             _bannerImagePath = ImageUrlFormatter.format(rawBanner);
           }
           if (_socialLinks.isEmpty) {
@@ -387,7 +394,9 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
         try {
           final XFile? pickedFile = await _picker.pickImage(
             source: source,
-            imageQuality: 90,
+            maxWidth: 1600,
+            maxHeight: 1600,
+            imageQuality: 85,
           );
           if (pickedFile != null) {
             if (!mounted) return;
@@ -396,22 +405,28 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
               sourcePath: pickedFile.path,
               cropType: AppCropType.banner,
             );
-            if (croppedPath != null) {
-              setState(() {
-                _bannerImagePath = croppedPath;
-              });
-              if (!mounted) return;
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Banner image selected! Tap checkmark to save.')),
-              );
-            }
+            final resolvedPath = croppedPath ?? pickedFile.path;
+            setState(() {
+              _hasEditedBanner = true;
+              _bannerImagePath = resolvedPath;
+            });
+            if (!mounted) return;
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('Banner image selected! Tap checkmark to save.')),
+            );
           }
         } catch (e) {
           debugPrint('Error picking banner image: $e');
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('Could not select banner image. Please try again.')),
+            );
+          }
         }
       },
       onRemoveImage: () {
         setState(() {
+          _hasEditedBanner = true;
           _bannerImagePath = "";
         });
       },
@@ -426,7 +441,9 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
         try {
           final XFile? pickedFile = await _picker.pickImage(
             source: source,
-            imageQuality: 90,
+            maxWidth: 1600,
+            maxHeight: 1600,
+            imageQuality: 85,
           );
           if (pickedFile != null) {
             if (!mounted) return;
@@ -435,22 +452,28 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
               sourcePath: pickedFile.path,
               cropType: AppCropType.avatar,
             );
-            if (croppedPath != null) {
-              setState(() {
-                _profileImagePath = croppedPath;
-              });
-              if (!mounted) return;
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Profile picture selected! Tap checkmark to save.')),
-              );
-            }
+            final resolvedPath = croppedPath ?? pickedFile.path;
+            setState(() {
+              _hasEditedAvatar = true;
+              _profileImagePath = resolvedPath;
+            });
+            if (!mounted) return;
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('Profile picture selected! Tap checkmark to save.')),
+            );
           }
         } catch (e) {
           debugPrint('Error picking profile picture: $e');
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('Could not select profile picture. Please try again.')),
+            );
+          }
         }
       },
       onRemoveImage: () {
         setState(() {
+          _hasEditedAvatar = true;
           _profileImagePath = "";
         });
       },
@@ -894,6 +917,7 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
                     onSelectTemplate: (index) {
                       setState(() {
                         _selectedTemplateIndex = index;
+                        _hasEditedBanner = true;
                         _bannerImagePath = ""; // Clear uploaded banner so template shows cleanly
                       });
                     },

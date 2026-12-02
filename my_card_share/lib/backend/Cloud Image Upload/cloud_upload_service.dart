@@ -2,6 +2,8 @@
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+// ignore: depend_on_referenced_packages
+import 'package:http_parser/http_parser.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
 /// Cloud Upload Service for uploading avatars, cover banners, and company logos
@@ -31,14 +33,22 @@ class CloudUploadService {
       final uri = Uri.parse("$baseUrl/api/sync/cloud-upload");
       var request = http.MultipartRequest("POST", uri);
       request.headers.addAll(headers);
+      final ext = imageFile.path.split('.').last.toLowerCase();
+      final mimeType = ext == 'png'
+          ? 'image/png'
+          : ext == 'webp'
+              ? 'image/webp'
+              : 'image/jpeg';
+
       request.fields["category"] = category;
       request.files.add(await http.MultipartFile.fromPath(
         "file",
         imageFile.path,
+        contentType: MediaType.parse(mimeType),
       ));
 
-      var streamedResponse = await request.send();
-      var response = await http.Response.fromStream(streamedResponse);
+      var streamedResponse = await request.send().timeout(const Duration(seconds: 20));
+      var response = await http.Response.fromStream(streamedResponse).timeout(const Duration(seconds: 20));
 
       if (response.statusCode == 200) {
         final json = jsonDecode(response.body);

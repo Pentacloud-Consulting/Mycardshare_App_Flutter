@@ -37,9 +37,10 @@ class EmployeeEnterpriseBrandData {
       companyName: data['companyName'] as String?,
       logoUrl: ImageUrlFormatter.format(rawLogo),
       lockedBannerUrl: ImageUrlFormatter.format(rawBanner),
-      isBannerLocked: (data['bannerLocked'] as bool?) ??
+      isBannerLocked: (data['isBannerLocked'] as bool?) ??
+          (data['bannerLocked'] as bool?) ??
           (data['lockBanner'] as bool?) ??
-          (rawBanner != null && rawBanner.trim().isNotEmpty),
+          false,
       brandColor: data['brandColor'] as String? ?? data['primaryColor'] as String?,
       isBrandColorLocked: (data['brandColorLocked'] as bool?) ?? false,
     );
@@ -71,7 +72,7 @@ class EmployeeBannerFetchService extends ChangeNotifier {
     String? logoUrl,
     String? bannerUrl,
     String? brandColor,
-    bool isBannerLocked = true,
+    bool isBannerLocked = false,
   }) {
     _currentBrandData = EmployeeEnterpriseBrandData(
       enterpriseUid: _currentBrandData?.enterpriseUid ?? 'ent_active',
@@ -86,14 +87,17 @@ class EmployeeBannerFetchService extends ChangeNotifier {
 
   /// Returns the effective banner URL for an employee.
   /// If enterprise locked the banner, returns enterprise lockedBannerUrl.
-  /// Otherwise, returns employee's custom banner photo.
+  /// Otherwise, returns employee's custom banner photo (falling back to enterprise banner only if empty).
   String? getEffectiveBanner(String? employeeCustomBanner) {
-    if (lockedBannerUrl != null && lockedBannerUrl!.isNotEmpty) {
+    if (isBannerLocked && lockedBannerUrl != null && lockedBannerUrl!.isNotEmpty) {
       return ImageUrlFormatter.format(lockedBannerUrl);
     }
     final formattedCustom = ImageUrlFormatter.format(employeeCustomBanner);
     if (formattedCustom != null && formattedCustom.isNotEmpty) {
       return formattedCustom;
+    }
+    if (lockedBannerUrl != null && lockedBannerUrl!.isNotEmpty) {
+      return ImageUrlFormatter.format(lockedBannerUrl);
     }
     return null;
   }
@@ -160,7 +164,10 @@ class EmployeeBannerFetchService extends ChangeNotifier {
               companyName: compName,
               logoUrl: ImageUrlFormatter.format(rawLogo),
               lockedBannerUrl: ImageUrlFormatter.format(rawBanner),
-              isBannerLocked: true,
+              isBannerLocked: (data['isBannerLocked'] as bool?) ??
+                  (data['bannerLocked'] as bool?) ??
+                  (data['lockBanner'] as bool?) ??
+                  false,
               brandColor: brandColor,
             );
             debugPrint('[EmployeeBannerFetchService] Loaded brand from companies/$entId: banner=${_currentBrandData?.lockedBannerUrl}');
@@ -182,7 +189,7 @@ class EmployeeBannerFetchService extends ChangeNotifier {
             companyName: entProfile.companyName,
             logoUrl: ImageUrlFormatter.format(entProfile.logoUrl),
             lockedBannerUrl: ImageUrlFormatter.format(entProfile.bannerUrl),
-            isBannerLocked: true,
+            isBannerLocked: false,
           );
         }
       }

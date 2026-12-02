@@ -132,8 +132,11 @@ class ProfileLiveCardPreview extends StatelessWidget {
   }
 
   Widget _buildBannerImageWidget() {
-    final hasExplicitBanner = bannerPhoto != null && bannerPhoto!.trim().isNotEmpty;
+    final hasExplicitBanner = bannerPhoto != null;
     final rawBanner = hasExplicitBanner ? bannerPhoto! : (IndividualProfileStore.instance.activeProfile?.bannerPhoto ?? '');
+    if (hasExplicitBanner && rawBanner.trim().isEmpty && !EmployeeBannerFetchService.instance.isBannerLocked) {
+      return const SizedBox.shrink();
+    }
     final effectiveBanner = EmployeeBannerFetchService.instance.getEffectiveBanner(rawBanner)
         ?? (hasExplicitBanner ? bannerPhoto : null);
     return _buildImageWidget(effectiveBanner, fallback: const SizedBox.shrink());

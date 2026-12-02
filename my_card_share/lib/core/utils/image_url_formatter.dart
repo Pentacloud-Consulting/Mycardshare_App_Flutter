@@ -22,6 +22,15 @@ class ImageUrlFormatter {
       return clean;
     }
 
+    // 1b. file:// URI for local files on mobile
+    if (clean.startsWith('file://')) {
+      try {
+        return Uri.parse(clean).toFilePath();
+      } catch (_) {
+        return clean.replaceFirst('file://', '');
+      }
+    }
+
     // 2. In local web debug, rewrite production or dead origins to localhost:3000
     if (kIsWeb && kDebugMode) {
       if (clean.contains('mycardshare.com') || clean.contains('mycardshare.in')) {
@@ -30,8 +39,21 @@ class ImageUrlFormatter {
       }
     }
 
-    // 3. Relative path starting with '/' (e.g. /api/images/..., /uploads/..., /api/uploads/...)
+    // 3. Relative server path starting with '/' (do NOT rewrite local device file paths!)
     if (clean.startsWith('/')) {
+      final isLocalDevicePath = clean.startsWith('/data/') ||
+          clean.startsWith('/storage/') ||
+          clean.startsWith('/sdcard/') ||
+          clean.startsWith('/mnt/') ||
+          clean.startsWith('/var/') ||
+          clean.startsWith('/private/') ||
+          clean.startsWith('/Users/') ||
+          clean.startsWith('/tmp/') ||
+          clean.contains('/cache/') ||
+          clean.contains('/Android/');
+      if (isLocalDevicePath) {
+        return clean;
+      }
       return '$defaultOrigin$clean';
     }
 

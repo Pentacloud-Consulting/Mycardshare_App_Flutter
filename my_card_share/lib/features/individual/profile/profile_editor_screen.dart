@@ -244,7 +244,9 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
         try {
           final XFile? pickedFile = await _picker.pickImage(
             source: source,
-            imageQuality: 90,
+            maxWidth: 1600,
+            maxHeight: 1600,
+            imageQuality: 85,
           );
           if (pickedFile != null) {
             if (!mounted) return;
@@ -253,18 +255,22 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
               sourcePath: pickedFile.path,
               cropType: AppCropType.banner,
             );
-            if (croppedPath != null) {
-              setState(() {
-                _bannerImagePath = croppedPath;
-              });
-              if (!mounted) return;
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Banner image selected! Tap checkmark to save.')),
-              );
-            }
+            final resolvedPath = croppedPath ?? pickedFile.path;
+            setState(() {
+              _bannerImagePath = resolvedPath;
+            });
+            if (!mounted) return;
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('Banner image selected! Tap checkmark to save.')),
+            );
           }
         } catch (e) {
           debugPrint('Error picking banner image: $e');
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('Could not select banner image. Please try again.')),
+            );
+          }
         }
       },
       onRemoveImage: () {
@@ -283,7 +289,9 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
         try {
           final XFile? pickedFile = await _picker.pickImage(
             source: source,
-            imageQuality: 90,
+            maxWidth: 1600,
+            maxHeight: 1600,
+            imageQuality: 85,
           );
           if (pickedFile != null) {
             if (!mounted) return;
@@ -292,17 +300,19 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
               sourcePath: pickedFile.path,
               cropType: AppCropType.avatar,
             );
-            if (croppedPath != null) {
-              setState(() {
-                _profileImagePath = croppedPath;
-              });
-              if (!mounted) return;
-              // Photo selected — user will tap checkmark to save
-              // (no snackbar here to avoid confusion with save confirmation)
-            }
+            final resolvedPath = croppedPath ?? pickedFile.path;
+            setState(() {
+              _profileImagePath = resolvedPath;
+            });
+            if (!mounted) return;
           }
         } catch (e) {
           debugPrint('Error picking profile picture: $e');
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('Could not select profile picture. Please try again.')),
+            );
+          }
         }
       },
       onRemoveImage: () {

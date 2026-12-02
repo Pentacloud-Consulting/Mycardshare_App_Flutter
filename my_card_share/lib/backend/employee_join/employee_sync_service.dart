@@ -102,12 +102,19 @@ class EmployeeSyncService extends ChangeNotifier {
 
                 // 3. Immediately hydrate EmployeeBannerFetchService
                 final rawLogo = (company?['companyLogo'] ?? card?['companyLogo'])?.toString().trim();
-                final rawBanner = (company?['companyBanner'] ?? card?['bannerUrl'])?.toString().trim();
+                final compBanner = company?['companyBanner']?.toString().trim();
+                final rawBanner = (compBanner != null && compBanner.isNotEmpty)
+                    ? compBanner
+                    : card?['bannerUrl']?.toString().trim();
+                final bannerLocked = company?['isBannerLocked'] == true ||
+                    company?['bannerLocked'] == true ||
+                    company?['lockBanner'] == true;
                 EmployeeBannerFetchService.instance.updateBrandFromSync(
                   companyName: compName,
                   logoUrl: ImageUrlFormatter.format(rawLogo),
                   bannerUrl: ImageUrlFormatter.format(rawBanner),
                   brandColor: company?['brandColor']?.toString(),
+                  isBannerLocked: bannerLocked,
                 );
 
                 // 4. Cache to SharedPreferences for instant reload

@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:firebase_storage/firebase_storage.dart';
+import '../../../core/utils/image_url_formatter.dart';
 import '../../Cloud Image Upload/cloud_upload_service.dart';
 import '../api_service.dart';
 
@@ -59,9 +60,12 @@ class ImageUploadService {
         imageFile: file,
         category: category,
       );
-      if (cloudUrl != null && cloudUrl.isNotEmpty && cloudUrl.startsWith('http')) {
-        debugPrint('[ImageUploadService] ✅ CloudUploadService upload success: $cloudUrl');
-        return cloudUrl;
+      final formattedCloudUrl = ImageUrlFormatter.format(cloudUrl);
+      if (formattedCloudUrl != null &&
+          formattedCloudUrl.isNotEmpty &&
+          formattedCloudUrl.startsWith('http')) {
+        debugPrint('[ImageUploadService] ✅ CloudUploadService upload success: $formattedCloudUrl');
+        return formattedCloudUrl;
       }
     } catch (cloudErr) {
       debugPrint('[ImageUploadService] Tier 1 (CloudUploadService) note: $cloudErr');
@@ -96,9 +100,12 @@ class ImageUploadService {
       debugPrint('[ImageUploadService] Attempting API Gateway upload...');
       final type = folder.contains('banner') ? 'banner' : 'avatar';
       final apiUrl = await IndividualApiService.uploadFile(cleanPath, type);
-      if (apiUrl.isNotEmpty && apiUrl.startsWith('http')) {
-        debugPrint('[ImageUploadService] ✅ API Gateway upload success: $apiUrl');
-        return apiUrl;
+      final formattedApiUrl = ImageUrlFormatter.format(apiUrl);
+      if (formattedApiUrl != null &&
+          formattedApiUrl.isNotEmpty &&
+          formattedApiUrl.startsWith('http')) {
+        debugPrint('[ImageUploadService] ✅ API Gateway upload success: $formattedApiUrl');
+        return formattedApiUrl;
       }
     } catch (apiErr) {
       debugPrint('[ImageUploadService] Tier 3 (API Gateway) note: $apiErr');

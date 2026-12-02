@@ -100,6 +100,7 @@ export const POST = apiAdapter(async (request) => {
   }
 
   // ── Path 1: Local credentials available ──────────────────────────────
+  let localFailureReason = null;
   if (walletService.isGoogleWalletConfigured()) {
     try {
       console.log(
@@ -114,6 +115,7 @@ export const POST = apiAdapter(async (request) => {
     } catch (err) {
       const errMsg = err?.message || String(err);
       const errStatus = err?.response?.status || err?.code;
+      localFailureReason = errMsg;
       console.error(
         "[Wallet] local generation failed:",
         errMsg,
@@ -144,20 +146,33 @@ export const POST = apiAdapter(async (request) => {
           { status: 403 },
         );
       }
-      // fall through to legacy backend for other errors
+      // fall through to legacy backend only if explicitly configured
     }
   } else {
+    localFailureReason = "Google Wallet service-account credentials are not loaded on the server.";
     console.warn(
-      "[Wallet] Local credentials not configured (no key file + ISSUER_ID). Will try legacy proxy.",
+      "[Wallet] Local credentials not configured (no key file / env credentials + ISSUER_ID).",
     );
   }
 
-  // ── Path 2: Proxy to legacy backend ──────────────────────────────────
-  const legacyBase = (
+  // ── Path 2: Proxy to legacy backend (only when explicitly configured) ──
+  const explicitLegacyBase =
     process.env.WALLET_LEGACY_BACKEND_URL ||
-    env.WALLET_LEGACY_BACKEND_URL ||
-    "https://digitalbusinesscloudcard.com"
-  ).replace(/\/+$/, "");
+    env.WALLET_LEGACY_BACKEND_URL;
+  const legacyBase =
+    explicitLegacyBase && explicitLegacyBase !== "https://digitalbusinesscloudcard.com"
+      ? explicitLegacyBase.replace(/\/+$/, "")
+      : null;
+
+  if (!legacyBase) {
+    return NextResponse.json(
+      fail(
+        "WALLET_GENERATION_FAILED",
+        localFailureReason || "Google Wallet pass generation failed.",
+      ),
+      { status: 502 },
+    );
+  }
 
   try {
     console.log(

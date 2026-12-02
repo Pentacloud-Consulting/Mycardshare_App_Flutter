@@ -4,7 +4,17 @@ import fs from "fs";
 import path from "path";
 import { env } from "../config/env";
 
-const ISSUER_ID = env.ISSUER_ID;
+const DEFAULT_ISSUER_ID = "3388000000023060239";
+
+function getIssuerId() {
+  return (
+    process.env.ISSUER_ID ||
+    env.ISSUER_ID ||
+    process.env.GOOGLE_WALLET_ISSUER_ID ||
+    DEFAULT_ISSUER_ID
+  ).trim();
+}
+
 const baseUrl = "https://walletobjects.googleapis.com/walletobjects/v1";
 
 // ============================================
@@ -34,16 +44,60 @@ function getImage(key) {
 // GOOGLE AUTH CLIENT
 // ============================================
 let credentials = null;
-try {
-  // Try multiple paths for the wallet credentials
+let auth = null;
+let authClient = null;
+
+function loadWalletCredentials() {
+  if (credentials) return credentials;
+
+  // 1. Check inline JSON env vars (Vercel / container secrets)
+  const rawJsonEnv =
+    process.env.GOOGLE_WALLET_CREDENTIALS ||
+    env.GOOGLE_WALLET_CREDENTIALS ||
+    process.env.GOOGLE_SERVICE_ACCOUNT_JSON;
+  if (rawJsonEnv) {
+    try {
+      credentials =
+        typeof rawJsonEnv === "string" ? JSON.parse(rawJsonEnv) : rawJsonEnv;
+      console.log("✅ Wallet credentials loaded from JSON env var");
+      return credentials;
+    } catch (e) {
+      console.warn("⚠️ Failed to parse GOOGLE_WALLET_CREDENTIALS:", e.message);
+    }
+  }
+
+  // 2. Check split Firebase/Google service account env vars (same pattern as firebase.js)
+  const envEmail =
+    process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL ||
+    process.env.FIREBASE_CLIENT_EMAIL;
+  const envKey =
+    process.env.GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY ||
+    process.env.FIREBASE_PRIVATE_KEY;
+  if (envEmail && envKey) {
+    credentials = {
+      type: "service_account",
+      project_id:
+        process.env.GOOGLE_CLOUD_PROJECT ||
+        process.env.FIREBASE_PROJECT_ID ||
+        "mycardshare-23c8d",
+      client_email: envEmail.trim(),
+      private_key: envKey.replace(/\\n/g, "\n"),
+    };
+    console.log("✅ Wallet credentials loaded from service-account env vars");
+    return credentials;
+  }
+
+  // 3. Fallback to key files on disk (cwd and parent dir)
   const possiblePaths = [
     process.env.GOOGLE_APPLICATION_CREDENTIALS,
     path.resolve(process.cwd(), "google-wallet-key.json"),
     path.resolve(process.cwd(), "..", "google-wallet-key.json"),
-    // Fall back to the Firebase Admin SDK key — same GCP project, same
-    // service-account.  Works as long as the SA has the "Google Wallet
-    // Object Issuer" IAM role.
     path.resolve(process.cwd(), "firebase-admin-key.json"),
+    path.resolve(process.cwd(), "..", "firebase-admin-key.json"),
+    path.resolve(
+      process.cwd(),
+      "mycardshare-23c8d-firebase-adminsdk-fbsvc-7e1b81ace4.json",
+    ),
   ].filter(Boolean);
 
   for (const credPath of possiblePaths) {
@@ -51,39 +105,33 @@ try {
       if (fs.existsSync(credPath)) {
         credentials = JSON.parse(fs.readFileSync(credPath, "utf8"));
         console.log("✅ Wallet credentials loaded from:", credPath);
-        break;
+        return credentials;
       }
     } catch {
-      // path didn't work, try next
+      // try next path
     }
   }
 
-  if (!credentials && process.env.GOOGLE_WALLET_CREDENTIALS) {
-    credentials = JSON.parse(process.env.GOOGLE_WALLET_CREDENTIALS);
-    console.log("✅ Wallet credentials loaded from GOOGLE_WALLET_CREDENTIALS env");
-  }
-
-  if (!credentials) {
-    console.warn(
-      "⚠️  Wallet Service: No credentials file found. Tried:",
-      possiblePaths.join(", "),
-    );
-  }
-} catch (e) {
-  console.error(
-    "❌ Wallet Service Error: Failed to load credentials",
-    e.message,
+  console.warn(
+    "⚠️  Wallet Service: No credentials found. Checked env vars and paths:",
+    possiblePaths.join(", "),
   );
+  return null;
 }
 
-const auth = new GoogleAuth({
-  credentials,
-  scopes: ["https://www.googleapis.com/auth/wallet_object.issuer"],
-});
-
-let authClient = null;
+loadWalletCredentials();
 
 async function getAuthClient() {
+  const creds = loadWalletCredentials();
+  if (!creds) {
+    throw new Error("Google Wallet credentials are not configured.");
+  }
+  if (!auth) {
+    auth = new GoogleAuth({
+      credentials: creds,
+      scopes: ["https://www.googleapis.com/auth/wallet_object.issuer"],
+    });
+  }
   if (!authClient) {
     authClient = await auth.getClient();
   }
@@ -160,15 +208,16 @@ const walletService = {
   getImageStore: () => imageStore,
   getImageByKey: (key) => getImage(key),
 
-  /** False when service account JSON / env credentials are missing (common on Vercel without secrets). */
+  /** True when service account credentials + Issuer ID are available. */
   isGoogleWalletConfigured() {
-    return Boolean(credentials && ISSUER_ID);
+    return Boolean(loadWalletCredentials() && getIssuerId());
   },
 
   async ensureGenericClass() {
+    const issuerId = getIssuerId();
     // Bumping the class ID forces Google Wallet to pick up the new template
     // layout for existing users (old cards still reference the v1 class).
-    const classId = `${ISSUER_ID}.business_card_class_v2`;
+    const classId = `${issuerId}.business_card_class_v2`;
     const genericClass = {
       id: classId,
       // Modern business-card layout:
@@ -260,7 +309,12 @@ const walletService = {
     try {
       try {
         await makeApiRequest(`/genericClass/${classId}`, "GET");
-        await makeApiRequest(`/genericClass/${classId}`, "PUT", genericClass);
+        // Best-effort template sync; do not fail pass creation if class already exists
+        await makeApiRequest(`/genericClass/${classId}`, "PUT", genericClass).catch(
+          (putErr) => {
+            console.warn("⚠️ Non-fatal genericClass PUT warning:", putErr?.message);
+          },
+        );
       } catch (getError) {
         if (getError.code === 404 || getError.response?.status === 404) {
           await makeApiRequest("/genericClass", "POST", genericClass);
@@ -276,9 +330,14 @@ const walletService = {
   },
 
   async createWalletPass(cardData) {
-    const objectId = `${ISSUER_ID}.${cardData.userId || Date.now()}`;
-    const classId = `${ISSUER_ID}.business_card_class_v2`;
-    const userId = cardData.userId || `user_${Date.now()}`;
+    const issuerId = getIssuerId();
+    const rawUserId = String(cardData.userId || Date.now()).replace(
+      /[^a-zA-Z0-9_.-]/g,
+      "_",
+    );
+    const objectId = `${issuerId}.${rawUserId}`;
+    const classId = `${issuerId}.business_card_class_v2`;
+    const userId = rawUserId || `user_${Date.now()}`;
 
     const logoUrl = getValidImageUrl(cardData.avatarUrl, "logo", userId);
     const bannerUrl = getValidImageUrl(cardData.bannerUrl, "banner", userId);
@@ -403,31 +462,66 @@ const walletService = {
         );
         return objectId;
       }
+      // If Google Wallet rejected an external avatar/banner image URL (400), retry without images
+      if (
+        (error.code === 400 || error.response?.status === 400) &&
+        (genericObject.logo || genericObject.heroImage)
+      ) {
+        console.warn("⚠️ Google Wallet 400 with images — retrying pass without logo/heroImage:", error?.message);
+        const strippedObject = { ...genericObject };
+        delete strippedObject.logo;
+        delete strippedObject.heroImage;
+        try {
+          await makeApiRequest("/genericObject", "POST", strippedObject);
+          return objectId;
+        } catch (retryErr) {
+          if (retryErr.code === 409 || retryErr.response?.status === 409) {
+            await makeApiRequest(
+              `/genericObject/${objectId}`,
+              "PUT",
+              strippedObject,
+            );
+            return objectId;
+          }
+          throw retryErr;
+        }
+      }
       throw error;
     }
   },
 
   generateSaveUrl(objectId) {
-    if (!credentials)
+    const creds = loadWalletCredentials();
+    if (!creds)
       throw new Error("Credentials mismatch for token signing.");
 
-    const classId = `${ISSUER_ID}.business_card_class_v2`;
-    const origin =
-      env.CLIENT_ORIGIN ||
-      process.env.FRONTEND_URL ||
-      process.env.NEXT_PUBLIC_FRONTEND_URL ||
-      "http://localhost:3000";
+    const issuerId = getIssuerId();
+    const classId = `${issuerId}.business_card_class_v2`;
+    const origins = Array.from(
+      new Set(
+        [
+          env.CLIENT_ORIGIN,
+          process.env.FRONTEND_URL,
+          process.env.NEXT_PUBLIC_FRONTEND_URL,
+          process.env.NEXT_PUBLIC_BASE_URL,
+          "https://mycardshare.com",
+          "https://www.mycardshare.com",
+        ]
+          .map((o) => (typeof o === "string" ? o.trim().replace(/\/+$/, "") : ""))
+          .filter(Boolean),
+      ),
+    );
     const claims = {
-      iss: credentials.client_email,
+      iss: creds.client_email,
       aud: "google",
-      origins: [origin],
+      origins,
       typ: "savetowallet",
       payload: {
         genericObjects: [{ id: objectId, classId: classId }],
       },
     };
 
-    return jwt.sign(claims, credentials.private_key, { algorithm: "RS256" });
+    return jwt.sign(claims, creds.private_key, { algorithm: "RS256" });
   },
 };
 

@@ -206,10 +206,8 @@ export const POST = apiAdapter(async (request: NextRequest) => {
         }
       }
 
-      // 2. Upstream production gateway proxy
+      // 2. Upstream production gateway proxy (only if WALLET_LEGACY_BACKEND_URL is explicitly set)
       const upstreamBases = [
-        "https://digitalbusinesscloudcard.com",
-        "https://amplifymediaconnect.com",
         process.env.WALLET_LEGACY_BACKEND_URL,
       ].filter(Boolean) as string[];
 
@@ -239,51 +237,12 @@ export const POST = apiAdapter(async (request: NextRequest) => {
         } catch (_) {}
       }
 
-      // 3. Fallback JWT Token signed for Google Pay
-      const issuerId = process.env.ISSUER_ID || "3388000000023060239";
-      const cleanUid = uid.replace(/[^a-zA-Z0-9_-]/g, "_");
-      const objectId = `${issuerId}.${cleanUid}`;
-      
-      const claims = {
-        iss: "card-service@mycardshare.iam.gserviceaccount.com",
-        aud: "google",
-        typ: "savetowallet",
-        origins: ["https://mycardshare.com", "https://digitalbusinesscloudcard.com"],
-        payload: {
-          genericObjects: [
-            {
-              id: objectId,
-              classId: `${issuerId}.business_card_class_v2`,
-              cardTitle: {
-                defaultValue: { language: "en", value: preparedCard.fullName },
-              },
-              subheader: {
-                defaultValue: { language: "en", value: preparedCard.jobTitle || "Business Card" },
-              },
-              header: {
-                defaultValue: { language: "en", value: preparedCard.companyName || "My Card Share" },
-              },
-              barcode: {
-                type: "QR_CODE",
-                value: publicCardUrl,
-                alternateText: preparedCard.fullName,
-              },
-              hexBackgroundColor: preparedCard.themeColor,
-            },
-          ],
-        },
-      };
-
-      const unsignedToken = Buffer.from(JSON.stringify(claims)).toString("base64");
-      const fallbackSaveUrl = `https://pay.google.com/gp/v/save/${unsignedToken}`;
-
       return NextResponse.json(
-        success({
-          walletType: "google",
-          saveUrl: fallbackSaveUrl,
-          deepLink: fallbackSaveUrl,
-          via: "fallback_token",
-        })
+        fail(
+          "GOOGLE_WALLET_ERROR",
+          "Google Wallet credentials are not configured on the server or pass generation failed."
+        ),
+        { status: 502 }
       );
     } catch (err: any) {
       console.error("[Sync Wallet] Google Wallet pass generation failed:", err);

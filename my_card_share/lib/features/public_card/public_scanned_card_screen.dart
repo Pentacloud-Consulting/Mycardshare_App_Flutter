@@ -13,7 +13,7 @@ import '../../backend/individual/scan_profile_view/scan_profile_view.dart';
 import '../../backend/contact/save_contact_service.dart';
 import '../../backend/resume/resume_service.dart';
 import '../../backend/brochure/brochure_service.dart';
-import '../../backend/individual/wallet/wallet_service.dart';
+import '../../backend/individual/wallet/google_wallet.dart';
 import '../../backend/individual/wallet/samsung_wallet.dart';
 import '../../backend/individual/wallet/apple_wallet.dart';
 import '../../backend/individual/lead/active_lead.dart';
@@ -162,7 +162,7 @@ class _PublicScannedCardScreenState extends State<PublicScannedCardScreen> {
   void _onAddToGoogleWallet(PublicProfileData profile) {
     // iOS guard — Google Wallet is Android-only
     if (!kIsWeb && Platform.isIOS) return;
-    WalletService.addToGoogleWallet(publicProfile: profile, context: context);
+    GoogleWalletService.instance.saveToGoogleWallet(context, publicProfile: profile);
   }
 
   void _onAddToSamsungWallet(PublicProfileData profile) {

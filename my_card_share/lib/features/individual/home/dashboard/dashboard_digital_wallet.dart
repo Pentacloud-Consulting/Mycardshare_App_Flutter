@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../backend/individual/wallet/google_wallet.dart';
 import '../../../../backend/individual/wallet/wallet_service.dart';
 import '../../../../backend/individual/wallet/apple_wallet.dart';
 
@@ -48,7 +49,7 @@ class IndividualDashboardDigitalWallet extends StatelessWidget {
                         color: Color(0xFFD4642C), size: 22),
                   ),
                 ),
-                onTap: () => WalletService.addToGoogleWallet(context: context),
+                onTap: () => GoogleWalletService.instance.saveToGoogleWallet(context),
               ),
               const SizedBox(width: 12),
 

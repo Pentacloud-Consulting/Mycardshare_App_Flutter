@@ -300,29 +300,27 @@ class WalletService {
 
     String? saveUrl;
 
-    // ── 1. Backend se Google Wallet save link lo ──
+    // ── 1. Backend se Google Wallet save link lo (/api/wallet/google, fallback /api/sync/wallet) ──
     try {
       debugPrint('🎟️ [WalletService] Requesting Google Wallet saveUrl from backend...');
       final response = await http.post(
         Uri.parse('https://mycardshare.com/api/wallet/google'),
         headers: headers,
         body: jsonEncode(cardPayload),
-      ).timeout(const Duration(seconds: 10));
+      ).timeout(const Duration(seconds: 12));
 
       if (response.statusCode == 200) {
         final resJson = jsonDecode(response.body) as Map<String, dynamic>;
-        // Check if backend explicitly returned an error (e.g. WALLET_PERMISSION_ERROR)
-        final success = resJson['success'] as bool? ?? true;
+        final ok = resJson['success'] as bool? ?? true;
         final errCode = resJson['error']?['code']?.toString() ?? '';
-        if (success) {
+        if (ok) {
           saveUrl = _extractString(resJson, [
             'data.saveUrl', 'saveUrl', 'data.url', 'url',
             'data.addToWalletUrl', 'addToWalletUrl', 'data.walletUrl', 'walletUrl',
           ]);
           debugPrint('🎟️ [WalletService] Backend returned Google Wallet saveUrl: $saveUrl');
         } else {
-          debugPrint('⚠️ [WalletService] Backend error: $errCode — using card link fallback');
-          // For WALLET_PERMISSION_ERROR, open the card URL in Google Pay as a web link
+          debugPrint('⚠️ [WalletService] /api/wallet/google error: $errCode');
           if (errCode.contains('WALLET_PERMISSION') || errCode.contains('PERMISSION')) {
             final cardUrl = 'https://mycardshare.com/card/$slug';
             if (context != null && context.mounted) {
@@ -336,10 +334,43 @@ class WalletService {
             );
           }
         }
+      } else {
+        debugPrint('⚠️ [WalletService] /api/wallet/google status ${response.statusCode}: ${response.body}');
       }
     } catch (e) {
       if (e is WalletException) rethrow;
-      debugPrint('ℹ️ [WalletService] Google Wallet backend call note: $e');
+      debugPrint('ℹ️ [WalletService] /api/wallet/google call note: $e');
+    }
+
+    // Secondary endpoint fallback: /api/sync/wallet (only accept signed JWT saveUrl)
+    if (saveUrl == null || saveUrl.isEmpty) {
+      try {
+        debugPrint('🎟️ [WalletService] Trying /api/sync/wallet fallback...');
+        final syncRes = await http.post(
+          Uri.parse('https://mycardshare.com/api/sync/wallet'),
+          headers: headers,
+          body: jsonEncode({
+            'walletType': 'google',
+            'cardData': cardPayload,
+          }),
+        ).timeout(const Duration(seconds: 12));
+
+        if (syncRes.statusCode == 200) {
+          final syncJson = jsonDecode(syncRes.body) as Map<String, dynamic>;
+          final via = _extractString(syncJson, ['data.via', 'via']) ?? '';
+          final candidate = _extractString(syncJson, [
+            'data.saveUrl', 'saveUrl', 'data.deepLink', 'deepLink',
+          ]);
+          if (candidate != null &&
+              candidate.startsWith('https://pay.google.com/gp/v/save/') &&
+              via != 'fallback_token') {
+            saveUrl = candidate;
+            debugPrint('🎟️ [WalletService] /api/sync/wallet returned signed saveUrl');
+          }
+        }
+      } catch (e) {
+        debugPrint('ℹ️ [WalletService] /api/sync/wallet note: $e');
+      }
     }
 
     // ── 2. Fallback: If backend is offline or slow, open card URL directly ──

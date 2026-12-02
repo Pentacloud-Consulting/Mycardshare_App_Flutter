@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../../../../backend/individual/wallet/wallet_service.dart';
+import '../../../../../backend/individual/wallet/google_wallet.dart';
 import '../../../../../backend/individual/wallet/apple_wallet.dart';
 
 /// Digital Wallet Section matching Web Employee Dashboard (Image 2)
@@ -47,7 +47,7 @@ class DashboardDigitalWallet extends StatelessWidget {
                   ),
                 ),
                 onTap: () {
-                  WalletService.addToGoogleWallet(context: context);
+                  GoogleWalletService.instance.saveToGoogleWallet(context);
                 },
               ),
               const SizedBox(width: 12),

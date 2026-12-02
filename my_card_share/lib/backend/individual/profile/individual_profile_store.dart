@@ -535,6 +535,7 @@ class IndividualProfileStore extends ChangeNotifier {
     String? brochureUrl,
     String? brochureFileName,
     String themeColor = '#0052FF',
+    bool waitForApiSync = false,
   }) async {
     final slug = (customSlug != null && customSlug.trim().isNotEmpty)
         ? generateCardSlug(customSlug)
@@ -679,8 +680,8 @@ class IndividualProfileStore extends ChangeNotifier {
       debugPrint('[IndividualProfileStore] Firestore sync notice: $e');
     }
 
-    // Dual-write: also patch the MongoDB card via Next.js API (non-blocking)
-    _syncToApiBackground(
+    // Dual-write: also patch the MongoDB card via Next.js API
+    final syncFuture = _syncToApiBackground(
       fullName: fullName,
       email: email,
       slug: slug,
@@ -706,6 +707,9 @@ class IndividualProfileStore extends ChangeNotifier {
       brochureFileName: finalBrochureFileName,
       themeColor: _activeProfile!.themeColor,
     );
+    if (waitForApiSync) {
+      await syncFuture;
+    }
   }
 
   /// Load profile from Next.js API (/api/sync/individual or /api/cards) or Firestore
@@ -909,9 +913,9 @@ class IndividualProfileStore extends ChangeNotifier {
     }
   }
 
-  /// Fire-and-forget: push card data to Next.js API (MongoDB) in background.
+  /// Push card data to Next.js API (MongoDB).
   /// Errors are non-fatal — Firestore remains the primary source of truth.
-  void _syncToApiBackground({
+  Future<void> _syncToApiBackground({
     required String fullName,
     required String email,
     required String slug,
@@ -936,7 +940,7 @@ class IndividualProfileStore extends ChangeNotifier {
     String? brochureUrl,
     String? brochureFileName,
     String themeColor = '#0052FF',
-  }) {
+  }) async {
     final payload = {
       'fullName': fullName,
       'email': email,
@@ -967,17 +971,20 @@ class IndividualProfileStore extends ChangeNotifier {
           .toList(),
     };
 
-    IndividualApiService.patch('/api/cards', payload).then((_) {
+    try {
+      await IndividualApiService.patch('/api/cards', payload);
       debugPrint('[IndividualProfileStore] API card sync (/api/cards) successful');
-    }).catchError((e) {
+    } catch (e) {
       debugPrint('[IndividualProfileStore] API card sync skipped (offline/no backend): $e');
-    });
+    }
 
     // Also notify unified sync endpoint /api/sync/individual for dual-DB consistency
-    IndividualApiService.patch('/api/sync/individual', {
-      'action': 'update_profile',
-      'updates': payload,
-    }).catchError((_) => <String, dynamic>{});
+    try {
+      await IndividualApiService.patch('/api/sync/individual', {
+        'action': 'update_profile',
+        'updates': payload,
+      });
+    } catch (_) {}
   }
 
 }

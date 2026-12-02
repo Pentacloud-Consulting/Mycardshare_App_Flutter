@@ -9,9 +9,17 @@ import {
 const cardService = {
   async getCardBySlug(slug) {
     const db = await connectDB();
-    // Try matching by custom slug first
-    let card = await db.collection("cards").findOne({ cardSlug: slug });
-    
+    const cleanSlug = String(slug || "").trim().toLowerCase();
+    const escapedSlug = cleanSlug.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+    // Try matching by custom slug first (exact, then case-insensitive fallback)
+    let card = await db.collection("cards").findOne({ cardSlug: cleanSlug });
+    if (!card && escapedSlug) {
+      card = await db.collection("cards").findOne({
+        cardSlug: { $regex: new RegExp(`^${escapedSlug}$`, "i") },
+      });
+    }
+
     // If not found, try matching by userId as a fallback
     if (!card) {
       card = await db.collection("cards").findOne({ userId: slug });
@@ -20,13 +28,35 @@ const cardService = {
     // If not found, try Firestore fallback
     if (!card && firestoreDb) {
       try {
-        const uSnap = await firestoreDb.collection("users").where("cardSlug", "==", slug).limit(1).get();
+        const uSnap = await firestoreDb
+          .collection("users")
+          .where("cardSlug", "==", cleanSlug)
+          .limit(1)
+          .get();
         if (!uSnap.empty) {
           const uid = uSnap.docs[0].id;
           card = await db.collection("cards").findOne({ userId: uid });
         }
       } catch (e) {
         console.warn("Could not fetch card from Firestore fallback", e);
+      }
+    }
+
+    // Backfill socialLinks from Firestore user doc if MongoDB card has none yet
+    if (card && card.userId && firestoreDb) {
+      const currentSocials = extractSocialLinksMap(card);
+      if (Object.keys(currentSocials).length === 0) {
+        try {
+          const uSnap = await firestoreDb.collection("users").doc(card.userId).get();
+          if (uSnap.exists) {
+            const uData = uSnap.data() || {};
+            if (Array.isArray(uData.socialLinks) && uData.socialLinks.length > 0) {
+              card.socialLinks = uData.socialLinks;
+            }
+          }
+        } catch (e) {
+          console.warn("Could not backfill socialLinks from Firestore user doc", e);
+        }
       }
     }
 
@@ -131,6 +161,16 @@ const cardService = {
       userId,
       updatedAt: new Date(),
     };
+
+    if (typeof cardDoc.cardSlug === "string" && cardDoc.cardSlug.trim()) {
+      cardDoc.cardSlug = cardDoc.cardSlug.trim().toLowerCase();
+    }
+
+    Object.keys(cardDoc).forEach((key) => {
+      if (cardDoc[key] === undefined) {
+        delete cardDoc[key];
+      }
+    });
 
     if (existing) {
       await collection.updateOne({ userId }, { $set: cardDoc });

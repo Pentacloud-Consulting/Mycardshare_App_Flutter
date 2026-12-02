@@ -14,6 +14,7 @@ import 'widgets/profile_live_card_preview.dart';
 import 'widgets/profile_slug_section.dart';
 import 'widgets/profile_social_links.dart';
 import '../../profile/widgets/profile_resume_card.dart';
+import '../../profile/widgets/manage_social_links_sheet.dart';
 
 import 'widgets/profile_template_selector.dart';
 import '../../../backend/employee_join/banner fetch/banner fetch.dart';
@@ -226,6 +227,12 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
           final rawBanner = (card['bannerUrl'] ?? company?['companyBanner'])?.toString();
           if (rawBanner != null && rawBanner.isNotEmpty) {
             _bannerImagePath = ImageUrlFormatter.format(rawBanner);
+          }
+          if (_socialLinks.isEmpty) {
+            final parsedLinks = SocialLinkItem.parseList(card['socialLinks'], card);
+            if (parsedLinks.isNotEmpty) {
+              _socialLinks = parsedLinks;
+            }
           }
         }
         setState(() {});
@@ -451,182 +458,14 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
   }
 
   void _showManageSocialLinksSheet() {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (ctx) {
-        return StatefulBuilder(
-          builder: (context, setSheetState) {
-            return Padding(
-              padding: EdgeInsets.only(
-                left: 20,
-                right: 20,
-                top: 16,
-                bottom: MediaQuery.of(context).viewInsets.bottom + 20,
-              ),
-              child: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Center(
-                      child: Container(
-                        width: 40,
-                        height: 4,
-                        margin: const EdgeInsets.only(bottom: 16),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFCBD5E1),
-                          borderRadius: BorderRadius.circular(2),
-                        ),
-                      ),
-                    ),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        const Text(
-                          "Manage Social Links",
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
-                            color: Color(0xFF0F172A),
-                          ),
-                        ),
-                        TextButton(
-                          onPressed: () => Navigator.pop(ctx),
-                          child: const Text("Done", style: TextStyle(fontWeight: FontWeight.bold, color: Color(0xFFD4642C))),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    if (_socialLinks.isEmpty)
-                      const Padding(
-                        padding: EdgeInsets.symmetric(vertical: 16.0),
-                        child: Center(
-                          child: Text("No links added yet. Tap below to add one!"),
-                        ),
-                      ),
-                    ..._socialLinks.asMap().entries.map((entry) {
-                      final idx = entry.key;
-                      final item = entry.value;
-                      return Container(
-                        margin: const EdgeInsets.only(bottom: 10),
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFF8FAFC),
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: const Color(0xFFE2E8F0)),
-                        ),
-                        child: Row(
-                          children: [
-                            DropdownButtonHideUnderline(
-                              child: DropdownButton<String>(
-                                value: () {
-                                  const allowed = [
-                                    'LinkedIn',
-                                    'Instagram',
-                                    'WhatsApp',
-                                    'GitHub',
-                                    'X (Twitter)',
-                                    'YouTube',
-                                    'Pinterest',
-                                    'Telegram',
-                                  ];
-                                  if (allowed.contains(item.platform)) return item.platform;
-                                  final lower = item.platform.trim().toLowerCase();
-                                  if (lower.contains('twitter') || lower == 'x') return 'X (Twitter)';
-                                  return allowed.firstWhere(
-                                    (p) => p.toLowerCase() == lower,
-                                    orElse: () => allowed.first,
-                                  );
-                                }(),
-                                dropdownColor: Colors.white,
-                                borderRadius: BorderRadius.circular(14),
-                                icon: const Icon(Icons.arrow_drop_down_rounded, color: Color(0xFFD4642C)),
-                                items: const [
-                                  'LinkedIn',
-                                  'Instagram',
-                                  'WhatsApp',
-                                  'GitHub',
-                                  'X (Twitter)',
-                                  'YouTube',
-                                  'Pinterest',
-                                  'Telegram',
-                                ].map((p) {
-                                  return DropdownMenuItem<String>(
-                                    value: p,
-                                    child: Text(
-                                      p,
-                                      style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
-                                    ),
-                                  );
-                                }).toList(),
-                                onChanged: (val) {
-                                  if (val != null) {
-                                    setSheetState(() => item.platform = val);
-                                    setState(() {});
-                                  }
-                                },
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: TextField(
-                                controller: TextEditingController(text: item.url)
-                                  ..selection = TextSelection.collapsed(offset: item.url.length),
-                                onChanged: (val) {
-                                  item.url = val;
-                                  setState(() {});
-                                },
-                                style: const TextStyle(fontSize: 13.5, color: Color(0xFF0F172A)),
-                                decoration: const InputDecoration(
-                                  hintText: 'handle or URL...',
-                                  hintStyle: TextStyle(fontSize: 13, color: Color(0xFF94A3B8)),
-                                  border: InputBorder.none,
-                                  isDense: true,
-                                  contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-                                ),
-                              ),
-                            ),
-                            IconButton(
-                              icon: const Icon(Icons.delete_outline_rounded, color: Colors.redAccent, size: 20),
-                              onPressed: () {
-                                setSheetState(() => _socialLinks.removeAt(idx));
-                                setState(() {});
-                              },
-                            ),
-                          ],
-                        ),
-                      );
-                    }),
-                    const SizedBox(height: 10),
-                    OutlinedButton.icon(
-                      onPressed: () {
-                        setSheetState(() {
-                          _socialLinks.add(SocialLinkItem(platform: 'LinkedIn', url: ''));
-                        });
-                        setState(() {});
-                      },
-                      icon: const Icon(Icons.add_circle_outline_rounded, size: 18, color: Color(0xFFD4642C)),
-                      label: const Text(
-                        'Add Another Link',
-                        style: TextStyle(fontWeight: FontWeight.bold, color: Color(0xFFD4642C)),
-                      ),
-                      style: OutlinedButton.styleFrom(
-                        minimumSize: const Size(double.infinity, 46),
-                        side: const BorderSide(color: Color(0xFFD4642C), width: 1.5),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            );
-          },
-        );
+    ManageSocialLinksSheet.show(
+      context,
+      links: _socialLinks,
+      onLinksUpdated: (updated) {
+        if (!mounted) return;
+        setState(() {
+          _socialLinks = updated;
+        });
       },
     );
   }
@@ -733,6 +572,7 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
       experience: _experienceController.text.trim(),
       city: _cityController.text.trim(),
       networkingStatus: 'Actively Networking',
+      waitForApiSync: true,
     );
 
     // ── 4. Update Employee Home Backend Service immediately ───────────────────
@@ -777,50 +617,51 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
       debugPrint('[ProfileEditor] enterprise employees sync notice: $syncErr');
     }
 
-    // ── 5. Sync updated slug + profile to MongoDB so web QR page stays live ──
-    SlugBackendService.instance.ensureSlugSynced(finalSlug, {
-      'fullName': _nameController.text.trim(),
-      'email': _emailController.text.trim(),
-      'jobTitle': _roleController.text.trim(),
-      'phone': _phoneController.text.trim(),
-      'website': _websiteController.text.trim(),
-      'bio': _bioController.text.trim(),
-      'experience': _experienceController.text.trim(),
-      'city': _cityController.text.trim(),
-      'companyName': _companyController.text.trim(),
-      'avatarUrl': uploadedAvatarUrl ?? '',
-      'bannerUrl': uploadedBannerUrl ?? '',
-      'socialLinks': _socialLinks
-          .map((l) => {'platform': l.platform, 'url': l.url})
-          .toList(),
-    });
+    final cleanedSocialLinks = _socialLinks
+        .where((l) => l.url.trim().isNotEmpty)
+        .map((l) => {'platform': l.platform, 'url': l.url.trim()})
+        .toList();
 
-    // ── 6. Dual-Sync with Next.js REST API (/api/sync/employee) ──────────────
+    // ── 5 & 6. Sync updated slug + employee card to MongoDB/Next.js before closing ──
     final brandColor = EmployeeBannerFetchService.instance.currentBrandData?.brandColor;
     final isColorLocked = EmployeeBannerFetchService.instance.isBrandColorLocked ||
         (EmployeeSyncService.instance.syncedCompanyData?['isColorLocked'] == true);
 
-    EmployeeSyncService.instance.saveEmployeeCardToApi({
-      'fullName': _nameController.text.trim(),
-      'jobTitle': _roleController.text.trim(),
-      'companyName': _companyController.text.trim(),
-      'bio': _bioController.text.trim(),
-      'experience': _experienceController.text.trim(),
-      'city': _cityController.text.trim(),
-      'cardSlug': finalSlug,
-      'email': _emailController.text.trim(),
-      'workEmail': _companyEmailController.text.trim(),
-      'phone': _phoneController.text.trim(),
-      'website': _websiteController.text.trim(),
-      'avatarUrl': uploadedAvatarUrl ?? '',
-      'bannerUrl': uploadedBannerUrl ?? '',
-      'templateStyle': 'corporate_clean',
-      if (brandColor != null && brandColor.isNotEmpty) 'themeColor': brandColor,
-      'isColorLocked': isColorLocked,
-      'socialLinks': _socialLinks
-          .map((l) => {'platform': l.platform, 'url': l.url})
-          .toList(),
-    });
+    await Future.wait([
+      SlugBackendService.instance.ensureSlugSynced(finalSlug, {
+        'fullName': _nameController.text.trim(),
+        'email': _emailController.text.trim(),
+        'jobTitle': _roleController.text.trim(),
+        'phone': _phoneController.text.trim(),
+        'website': _websiteController.text.trim(),
+        'bio': _bioController.text.trim(),
+        'experience': _experienceController.text.trim(),
+        'city': _cityController.text.trim(),
+        'companyName': _companyController.text.trim(),
+        'avatarUrl': uploadedAvatarUrl ?? '',
+        'bannerUrl': uploadedBannerUrl ?? '',
+        'socialLinks': cleanedSocialLinks,
+      }),
+      EmployeeSyncService.instance.saveEmployeeCardToApi({
+        'fullName': _nameController.text.trim(),
+        'jobTitle': _roleController.text.trim(),
+        'companyName': _companyController.text.trim(),
+        'bio': _bioController.text.trim(),
+        'experience': _experienceController.text.trim(),
+        'city': _cityController.text.trim(),
+        'cardSlug': finalSlug,
+        'email': _emailController.text.trim(),
+        'workEmail': _companyEmailController.text.trim(),
+        'phone': _phoneController.text.trim(),
+        'website': _websiteController.text.trim(),
+        'avatarUrl': uploadedAvatarUrl ?? '',
+        'bannerUrl': uploadedBannerUrl ?? '',
+        'templateStyle': 'corporate_clean',
+        if (brandColor != null && brandColor.isNotEmpty) 'themeColor': brandColor,
+        'isColorLocked': isColorLocked,
+        'socialLinks': cleanedSocialLinks,
+      }),
+    ]);
 
     if (mounted) {
       setState(() => _isSaving = false);

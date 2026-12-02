@@ -80,11 +80,15 @@ class _ProfileViewScreenState extends State<ProfileViewScreen> {
         final templateIndex = IndividualProfileStore.getTemplateIndex(validActive?.templateStyle);
 
         final authPhoto = fbUser?.photoURL;
-        final rawPhoto = validActive?.profilePhoto?.trim();
-        final displayPhoto = ImageUrlFormatter.format((rawPhoto != null && rawPhoto.isNotEmpty)
-            ? rawPhoto
-            : ((authPhoto != null && authPhoto.trim().isNotEmpty) ? authPhoto.trim() : null));
-        final displayBanner = ImageUrlFormatter.format(validActive?.bannerPhoto?.trim());
+        final rawProfilePhoto = validActive?.profilePhoto?.trim();
+        final rawPhoto = (rawProfilePhoto != null && rawProfilePhoto.isNotEmpty && !rawProfilePhoto.startsWith('blob:'))
+            ? rawProfilePhoto
+            : ((authPhoto != null && authPhoto.trim().isNotEmpty) ? authPhoto.trim() : null);
+        final displayPhoto = ImageUrlFormatter.format(rawPhoto);
+        final rawBannerPhoto = validActive?.bannerPhoto?.trim();
+        final displayBanner = (rawBannerPhoto != null && !rawBannerPhoto.startsWith('blob:'))
+            ? ImageUrlFormatter.format(rawBannerPhoto)
+            : null;
 
         return Scaffold(
           backgroundColor: const Color(0xFFF8FAFD),

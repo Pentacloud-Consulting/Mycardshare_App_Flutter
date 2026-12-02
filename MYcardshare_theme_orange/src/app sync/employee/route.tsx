@@ -137,8 +137,15 @@ export const PATCH = apiAdapter(async (request: NextRequest) => {
     address: body.address,
     city: body.city,
     country: body.country,
-    avatarUrl: body.avatarUrl,
-    bannerUrl: companyData?.companyBanner || body.bannerUrl,
+    avatarUrl:
+      typeof body.avatarUrl === "string" && body.avatarUrl.startsWith("data:")
+        ? undefined
+        : body.avatarUrl,
+    bannerUrl:
+      companyData?.companyBanner ||
+      (typeof body.bannerUrl === "string" && body.bannerUrl.startsWith("data:")
+        ? undefined
+        : body.bannerUrl),
     companyLogo: companyData?.companyLogo || body.companyLogo,
     themeColor: companyData?.isColorLocked ? companyData.brandColor : body.themeColor,
     isColorLocked: Boolean(companyData?.isColorLocked),

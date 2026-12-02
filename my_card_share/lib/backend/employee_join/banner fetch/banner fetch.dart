@@ -108,7 +108,6 @@ class EmployeeBannerFetchService extends ChangeNotifier {
     String? employeeEmail,
   }) async {
     _isLoading = true;
-    notifyListeners();
 
     try {
       String? entId = enterpriseUid ?? EmployeeHomeBackendService.instance.enterpriseUid;

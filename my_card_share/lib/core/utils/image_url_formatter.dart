@@ -8,7 +8,7 @@ class ImageUrlFormatter {
     if (kIsWeb && kDebugMode) {
       return 'http://localhost:3000';
     }
-    return 'https://www.mycardshare.com';
+    return 'https://mycardshare.com';
   }
 
   /// Formats an image URL/URI into a loadable network URL or data URI.

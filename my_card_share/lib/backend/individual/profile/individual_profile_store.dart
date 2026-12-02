@@ -337,13 +337,23 @@ class IndividualProfileStore extends ChangeNotifier {
         ? rawCompany
         : (_activeProfile?.companyName.isNotEmpty == true ? _activeProfile!.companyName : 'Enterprise Workspace');
 
+    final rawCardUpdated = cardData['updatedAt'] ?? cardData['lastUpdated'];
+    final cardUpdatedAt = rawCardUpdated != null ? DateTime.tryParse(rawCardUpdated.toString()) : null;
+    final hasNewerLocalProfile = _activeProfile != null &&
+        (cardUpdatedAt == null || cardUpdatedAt.isBefore(_activeProfile!.updatedAt));
+
     final rawPhoto = _firstNonEmptyImage([
       cardData['avatarUrl'],
       cardData['avatar'],
       cardData['photoURL'],
       cardData['profilePhoto'],
     ]);
-    final photo = ImageUrlFormatter.format(rawPhoto) ?? _activeProfile?.profilePhoto;
+    final formattedCardPhoto = ImageUrlFormatter.format(rawPhoto);
+    final photo = (hasNewerLocalProfile &&
+            _activeProfile!.profilePhoto != null &&
+            _activeProfile!.profilePhoto!.trim().isNotEmpty)
+        ? _activeProfile!.profilePhoto
+        : (formattedCardPhoto ?? _activeProfile?.profilePhoto);
 
     final rawBanner = _firstNonEmptyImage([
       cardData['bannerUrl'],
@@ -351,7 +361,12 @@ class IndividualProfileStore extends ChangeNotifier {
       companyData?['companyBanner'],
       companyData?['bannerUrl'],
     ]);
-    final banner = ImageUrlFormatter.format(rawBanner) ?? _activeProfile?.bannerPhoto;
+    final formattedCardBanner = ImageUrlFormatter.format(rawBanner);
+    final banner = (hasNewerLocalProfile &&
+            _activeProfile!.bannerPhoto != null &&
+            _activeProfile!.bannerPhoto!.trim().isNotEmpty)
+        ? _activeProfile!.bannerPhoto
+        : (formattedCardBanner ?? _activeProfile?.bannerPhoto);
 
     final rawBio = (cardData['bio'] ?? cardData['shortBio'])?.toString().trim() ?? '';
     final bio = rawBio.isNotEmpty ? rawBio : (_activeProfile?.shortBio ?? '');
@@ -376,12 +391,9 @@ class IndividualProfileStore extends ChangeNotifier {
 
     final color = (companyData?['brandColor'] ?? cardData['themeColor'])?.toString() ?? _activeProfile?.themeColor ?? '#D4642C';
     final parsedSyncedLinks = SocialLinkItem.parseList(cardData['socialLinks'], cardData);
-    final rawCardUpdated = cardData['updatedAt'] ?? cardData['lastUpdated'];
-    final cardUpdatedAt = rawCardUpdated != null ? DateTime.tryParse(rawCardUpdated.toString()) : null;
     final hasNewerLocalLinks = _activeProfile != null &&
         _activeProfile!.socialLinks.isNotEmpty &&
-        (parsedSyncedLinks.isEmpty ||
-            (cardUpdatedAt == null || cardUpdatedAt.isBefore(_activeProfile!.updatedAt)));
+        (parsedSyncedLinks.isEmpty || hasNewerLocalProfile);
     final resolvedLinks = hasNewerLocalLinks ? _activeProfile!.socialLinks : parsedSyncedLinks;
 
     _activeProfile = IndividualProfileData(

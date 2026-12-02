@@ -386,19 +386,41 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
     }
 
     // ── 3. Upload images via resilient ImageUploadService ──────────────────────
+    final activeForFallback = IndividualProfileStore.instance.activeProfile;
+    final previousValidAvatar = (activeForFallback?.profilePhoto != null &&
+            activeForFallback!.profilePhoto!.trim().isNotEmpty &&
+            !activeForFallback.profilePhoto!.trim().startsWith('blob:'))
+        ? activeForFallback.profilePhoto!.trim()
+        : null;
+    final previousValidBanner = (activeForFallback?.bannerPhoto != null &&
+            activeForFallback!.bannerPhoto!.trim().isNotEmpty &&
+            !activeForFallback.bannerPhoto!.trim().startsWith('blob:'))
+        ? activeForFallback.bannerPhoto!.trim()
+        : null;
+
+    bool imageUploadFailed = false;
+
     String? uploadedAvatarUrl = _profileImagePath;
     if (_profileImagePath != null &&
         _profileImagePath!.isNotEmpty &&
         !_profileImagePath!.startsWith('http') &&
         !_profileImagePath!.startsWith('data:image')) {
       try {
-        uploadedAvatarUrl = await ImageUploadService.instance.uploadImage(
+        final result = await ImageUploadService.instance.uploadImage(
           filePath: _profileImagePath!,
           folder: 'avatars',
           uid: _uid,
         );
+        if (result.isNotEmpty && (result.startsWith('http') || result.startsWith('data:image'))) {
+          uploadedAvatarUrl = result;
+        } else {
+          imageUploadFailed = true;
+          uploadedAvatarUrl = previousValidAvatar ?? '';
+        }
       } catch (e) {
         debugPrint('[ProfileEditor] Avatar upload notice: $e');
+        imageUploadFailed = true;
+        uploadedAvatarUrl = previousValidAvatar ?? '';
       }
     }
 
@@ -408,13 +430,21 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
         !_bannerImagePath!.startsWith('http') &&
         !_bannerImagePath!.startsWith('data:image')) {
       try {
-        uploadedBannerUrl = await ImageUploadService.instance.uploadImage(
+        final result = await ImageUploadService.instance.uploadImage(
           filePath: _bannerImagePath!,
           folder: 'banners',
           uid: _uid,
         );
+        if (result.isNotEmpty && (result.startsWith('http') || result.startsWith('data:image'))) {
+          uploadedBannerUrl = result;
+        } else {
+          imageUploadFailed = true;
+          uploadedBannerUrl = previousValidBanner ?? '';
+        }
       } catch (e) {
         debugPrint('[ProfileEditor] Banner upload notice: $e');
+        imageUploadFailed = true;
+        uploadedBannerUrl = previousValidBanner ?? '';
       }
     }
 
@@ -476,7 +506,12 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
       ScaffoldMessenger.of(context).clearSnackBars();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: const Text('Profile saved successfully!'),
+          content: Text(
+            imageUploadFailed
+                ? 'Profile details saved, but image upload failed. Please check connection and retry.'
+                : 'Profile saved successfully!',
+          ),
+          backgroundColor: imageUploadFailed ? const Color(0xFFD97706) : null,
           behavior: SnackBarBehavior.floating,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
         ),

@@ -39,20 +39,37 @@ class ProfileLiveCardPreview extends StatelessWidget {
     return CardTemplates.getGradient(index);
   }
 
+  static final Map<String, Uint8List> _base64Cache = {};
+
+  static Uint8List _decodeCachedBase64(String dataUri) {
+    final cached = _base64Cache[dataUri];
+    if (cached != null) return cached;
+    final commaIdx = dataUri.indexOf(',');
+    final base64Str = commaIdx != -1 ? dataUri.substring(commaIdx + 1) : dataUri;
+    final decoded = base64Decode(base64Str.trim());
+    if (_base64Cache.length > 16) {
+      _base64Cache.remove(_base64Cache.keys.first);
+    }
+    _base64Cache[dataUri] = decoded;
+    return decoded;
+  }
+
   Widget _buildImageWidget(String? photo, {required Widget fallback}) {
     final formatted = ImageUrlFormatter.format(photo);
     if (formatted == null || formatted.trim().isEmpty) return fallback;
     final p = formatted.trim();
+    if (p.startsWith('blob:')) return fallback;
 
-    // 1. Data URI / Base64
+    // 1. Data URI / Base64 (cached bytes to avoid rebuild flicker)
     if (p.startsWith('data:image')) {
       try {
-        final commaIdx = p.indexOf(',');
-        final base64Str = commaIdx != -1 ? p.substring(commaIdx + 1) : p;
-        final bytes = base64Decode(base64Str);
+        final bytes = _decodeCachedBase64(p);
         return Image.memory(
           bytes,
           fit: BoxFit.cover,
+          width: double.infinity,
+          height: double.infinity,
+          gaplessPlayback: true,
           errorBuilder: (ctx, err, st) => fallback,
         );
       } catch (_) {
@@ -68,7 +85,7 @@ class ProfileLiveCardPreview extends StatelessWidget {
         width: double.infinity,
         height: double.infinity,
         gaplessPlayback: true,
-        cacheWidth: 600,
+        cacheWidth: kIsWeb ? null : 800,
         errorBuilder: (ctx, err, st) => fallback,
       );
     }
@@ -78,6 +95,9 @@ class ProfileLiveCardPreview extends StatelessWidget {
       return Image.asset(
         p,
         fit: BoxFit.cover,
+        width: double.infinity,
+        height: double.infinity,
+        gaplessPlayback: true,
         errorBuilder: (ctx, err, st) => fallback,
       );
     }
@@ -85,11 +105,25 @@ class ProfileLiveCardPreview extends StatelessWidget {
     // 4. Local File (ImagePicker result)
     try {
       if (kIsWeb) {
-        return Image.network(p, fit: BoxFit.cover, errorBuilder: (ctx, err, st) => fallback);
+        return Image.network(
+          p,
+          fit: BoxFit.cover,
+          width: double.infinity,
+          height: double.infinity,
+          gaplessPlayback: true,
+          errorBuilder: (ctx, err, st) => fallback,
+        );
       }
       final file = File(p);
       if (file.existsSync()) {
-        return Image.file(file, fit: BoxFit.cover, errorBuilder: (ctx, err, st) => fallback);
+        return Image.file(
+          file,
+          fit: BoxFit.cover,
+          width: double.infinity,
+          height: double.infinity,
+          gaplessPlayback: true,
+          errorBuilder: (ctx, err, st) => fallback,
+        );
       }
     } catch (_) {}
 

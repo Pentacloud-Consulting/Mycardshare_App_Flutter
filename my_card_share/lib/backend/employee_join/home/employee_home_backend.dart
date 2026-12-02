@@ -32,6 +32,16 @@ class EmployeeHomeBackendService extends ChangeNotifier {
   String? _enterpriseUid;
   bool _isLoading = false;
 
+  static String? _firstNonEmptyAvatar(List<dynamic> candidates) {
+    for (final candidate in candidates) {
+      if (candidate == null) continue;
+      final s = candidate.toString().trim();
+      if (s.isEmpty || s.startsWith('blob:')) continue;
+      return s;
+    }
+    return null;
+  }
+
   String get userName => _userName;
   String get companyName => _companyName;
   String get email => _email;
@@ -52,7 +62,6 @@ class EmployeeHomeBackendService extends ChangeNotifier {
   /// Loads real employee profile, joined company name, and user info across Firestore and Stores.
   Future<void> loadEmployeeHomeData() async {
     _isLoading = true;
-    notifyListeners();
 
     try {
       final fbUser = _auth.currentUser;
@@ -153,7 +162,11 @@ class EmployeeHomeBackendService extends ChangeNotifier {
             final fsName = (mergedUserData['fullName'] as String?)?.trim() ?? (mergedUserData['name'] as String?)?.trim();
             final fsCompany = (mergedUserData['companyName'] as String?)?.trim();
             final fsRole = (mergedUserData['roleTitle'] as String?)?.trim() ?? (mergedUserData['jobTitle'] as String?)?.trim();
-            final fsAvatar = (mergedUserData['profilePhoto'] as String?)?.trim() ?? (mergedUserData['avatarUrl'] as String?)?.trim();
+            final fsAvatar = _firstNonEmptyAvatar([
+              mergedUserData['profilePhoto'],
+              mergedUserData['avatarUrl'],
+              mergedUserData['photoURL'],
+            ]);
             final fsCompanyId = (mergedUserData['companyId'] as String?)?.trim();
             final fsEntUid = (mergedUserData['enterpriseUid'] as String?)?.trim() ?? fsCompanyId;
 
@@ -204,7 +217,11 @@ class EmployeeHomeBackendService extends ChangeNotifier {
               final data = empSnap.docs.first.data();
               final empName = (data['name'] as String?)?.trim() ?? (data['fullName'] as String?)?.trim();
               final empRole = (data['roleTitle'] as String?)?.trim() ?? (data['jobTitle'] as String?)?.trim();
-              final empAvatar = (data['avatarUrl'] as String?)?.trim();
+              final empAvatar = _firstNonEmptyAvatar([
+                data['avatarUrl'],
+                data['profilePhoto'],
+                data['photoURL'],
+              ]);
               if (empName != null && empName.isNotEmpty && empName != 'Team Member' && empName != 'User') {
                 foundName = empName;
               }
@@ -242,7 +259,11 @@ class EmployeeHomeBackendService extends ChangeNotifier {
                     final data = empSnap.docs.first.data();
                     final empName = (data['name'] as String?)?.trim() ?? (data['fullName'] as String?)?.trim();
                     final empRole = (data['roleTitle'] as String?)?.trim() ?? (data['jobTitle'] as String?)?.trim();
-                    final empAvatar = (data['avatarUrl'] as String?)?.trim();
+                    final empAvatar = _firstNonEmptyAvatar([
+                      data['avatarUrl'],
+                      data['profilePhoto'],
+                      data['photoURL'],
+                    ]);
 
                     if (empName != null && empName.isNotEmpty && empName != 'Team Member' && empName != 'User') {
                       foundName = empName;
@@ -308,8 +329,9 @@ class EmployeeHomeBackendService extends ChangeNotifier {
       _email = currentEmail;
       _role = foundRole;
       _status = "Actively Networking";
-      if (foundAvatar != null && foundAvatar.isNotEmpty) {
-        _avatarUrl = ImageUrlFormatter.format(foundAvatar);
+      final cleanFoundAvatar = _firstNonEmptyAvatar([foundAvatar]);
+      if (cleanFoundAvatar != null) {
+        _avatarUrl = ImageUrlFormatter.format(cleanFoundAvatar);
       }
       if (foundEntUid != null && foundEntUid.isNotEmpty) {
         _enterpriseUid = foundEntUid;

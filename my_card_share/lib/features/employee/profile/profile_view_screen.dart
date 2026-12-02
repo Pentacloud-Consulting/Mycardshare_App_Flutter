@@ -117,12 +117,21 @@ class _ProfileViewScreenState extends State<ProfileViewScreen> {
         final slug = activeProfile?.cardSlug ?? IndividualProfileStore.generateCardSlug(name);
         final templateIndex = IndividualProfileStore.getTemplateIndex(activeProfile?.templateStyle);
         final authPhoto = FirebaseAuth.instance.currentUser?.photoURL;
-        final rawPhoto = (activeProfile?.profilePhoto?.isNotEmpty == true ? activeProfile!.profilePhoto : null)
-            ?? (empBackend.avatarUrl?.isNotEmpty == true ? empBackend.avatarUrl : null)
-            ?? (authPhoto != null && authPhoto.trim().isNotEmpty ? authPhoto.trim() : null);
+        String? firstValid(List<String?> candidates) {
+          for (final c in candidates) {
+            final t = c?.trim() ?? '';
+            if (t.isNotEmpty && !t.startsWith('blob:')) return t;
+          }
+          return null;
+        }
+        final rawPhoto = firstValid([
+          validActive?.profilePhoto,
+          empBackend.avatarUrl,
+          authPhoto,
+        ]);
         final displayPhoto = ImageUrlFormatter.format(rawPhoto);
 
-        final rawBanner = activeProfile?.bannerPhoto?.trim();
+        final rawBanner = firstValid([validActive?.bannerPhoto]);
         final effectiveBanner = EmployeeBannerFetchService.instance.getEffectiveBanner(rawBanner);
 
         return Scaffold(

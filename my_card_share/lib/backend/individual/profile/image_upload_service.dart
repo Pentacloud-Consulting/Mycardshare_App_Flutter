@@ -80,39 +80,22 @@ class ImageUploadService {
             : 'avatar';
     final uploadType = folder.contains('banner') ? 'banner' : 'avatar';
 
-    // ── Tier 1a: Next.js Cloud Sync Multipart (/api/sync/cloud-upload) ──────
+    // ── Tier 1: Next.js API Gateway (/api/user/upload -> GCS / disk / Firestore /api/images) ──
     try {
-      final cloudUrl = await CloudUploadService.uploadImageBytes(
+      final apiUrl = await IndividualApiService.uploadBytes(
         bytes: bytes,
         filename: fileName,
-        category: category,
-        mimeType: format.contentType,
+        type: uploadType,
       );
-      final formatted = ImageUrlFormatter.format(cloudUrl);
-      if (formatted != null && formatted.isNotEmpty && formatted.startsWith('http')) {
-        debugPrint('[ImageUploadService] ✅ CloudUploadService upload success: $formatted');
-        return formatted;
+      final formattedApiUrl = ImageUrlFormatter.format(apiUrl);
+      if (formattedApiUrl != null &&
+          formattedApiUrl.isNotEmpty &&
+          formattedApiUrl.startsWith('http')) {
+        debugPrint('[ImageUploadService] ✅ API Gateway uploadBytes success: $formattedApiUrl');
+        return formattedApiUrl;
       }
-    } catch (cloudErr) {
-      debugPrint('[ImageUploadService] Tier 1a (CloudUploadService multipart) note: $cloudErr');
-    }
-
-    // ── Tier 1b: Next.js Cloud Sync JSON Base64 (/api/sync/cloud-upload) ────
-    if (bytes.lengthInBytes < 6 * 1024 * 1024) {
-      try {
-        final dataUri = 'data:${format.contentType};base64,${base64Encode(bytes)}';
-        final cloudUrl = await CloudUploadService.uploadBase64Image(
-          base64String: dataUri,
-          category: category,
-        );
-        final formatted = ImageUrlFormatter.format(cloudUrl);
-        if (formatted != null && formatted.isNotEmpty && formatted.startsWith('http')) {
-          debugPrint('[ImageUploadService] ✅ CloudUploadService base64 upload success: $formatted');
-          return formatted;
-        }
-      } catch (b64CloudErr) {
-        debugPrint('[ImageUploadService] Tier 1b (CloudUploadService base64) note: $b64CloudErr');
-      }
+    } catch (apiErr) {
+      debugPrint('[ImageUploadService] Tier 1 (API Gateway uploadBytes) note: $apiErr');
     }
 
     // ── Tier 2: Firebase Storage (.putData works on Web, Android, iOS) ─────
@@ -140,22 +123,39 @@ class ImageUploadService {
       debugPrint('[ImageUploadService] Tier 2 (Firebase Storage) note: $storageErr');
     }
 
-    // ── Tier 3: Next.js API Gateway (/api/user/upload) via uploadBytes ─────
+    // ── Tier 3a: Cloud Upload Multipart (/api/sync/cloud-upload) ───────────
     try {
-      final apiUrl = await IndividualApiService.uploadBytes(
+      final cloudUrl = await CloudUploadService.uploadImageBytes(
         bytes: bytes,
         filename: fileName,
-        type: uploadType,
+        category: category,
+        mimeType: format.contentType,
       );
-      final formattedApiUrl = ImageUrlFormatter.format(apiUrl);
-      if (formattedApiUrl != null &&
-          formattedApiUrl.isNotEmpty &&
-          formattedApiUrl.startsWith('http')) {
-        debugPrint('[ImageUploadService] ✅ API Gateway uploadBytes success: $formattedApiUrl');
-        return formattedApiUrl;
+      final formatted = ImageUrlFormatter.format(cloudUrl);
+      if (formatted != null && formatted.isNotEmpty && formatted.startsWith('http')) {
+        debugPrint('[ImageUploadService] ✅ CloudUploadService upload success: $formatted');
+        return formatted;
       }
-    } catch (apiErr) {
-      debugPrint('[ImageUploadService] Tier 3 (API Gateway uploadBytes) note: $apiErr');
+    } catch (cloudErr) {
+      debugPrint('[ImageUploadService] Tier 3a (CloudUploadService multipart) note: $cloudErr');
+    }
+
+    // ── Tier 3b: Cloud Upload JSON Base64 (/api/sync/cloud-upload) ─────────
+    if (bytes.lengthInBytes < 6 * 1024 * 1024) {
+      try {
+        final dataUri = 'data:${format.contentType};base64,${base64Encode(bytes)}';
+        final cloudUrl = await CloudUploadService.uploadBase64Image(
+          base64String: dataUri,
+          category: category,
+        );
+        final formatted = ImageUrlFormatter.format(cloudUrl);
+        if (formatted != null && formatted.isNotEmpty && formatted.startsWith('http')) {
+          debugPrint('[ImageUploadService] ✅ CloudUploadService base64 upload success: $formatted');
+          return formatted;
+        }
+      } catch (b64CloudErr) {
+        debugPrint('[ImageUploadService] Tier 3b (CloudUploadService base64) note: $b64CloudErr');
+      }
     }
 
     // ── Tier 4: Inline Base64 Data URL fallback (persists across restarts) ─

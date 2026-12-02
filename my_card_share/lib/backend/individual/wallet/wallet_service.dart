@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:url_launcher/url_launcher.dart';
 import '../../contact/save_contact_service.dart';
+import '../../employee_join/banner fetch/banner fetch.dart';
 import '../../employee_join/home/employee_home_backend.dart';
 import '../multiple_store/individual_multi_store.dart';
 import '../profile/individual_profile_store.dart';
@@ -25,6 +26,25 @@ class WalletService {
 
   /// Production Backend Base URL
   static const String baseUrl = 'https://mycardshare.com';
+  static const String defaultBrandThemeColor = '#D4642C';
+  static const Set<String> _legacyBlueDefaults = {
+    '#0A84FF',
+    '#0052FF',
+    '#3B82F6',
+    '#4285F4',
+    '#2563EB',
+    '#6366F1',
+    '#1E293B',
+  };
+
+  static String normalizeThemeColor(String? raw) {
+    if (raw == null) return defaultBrandThemeColor;
+    final trimmed = raw.trim().toUpperCase();
+    if (trimmed.isEmpty || !trimmed.startsWith('#') || _legacyBlueDefaults.contains(trimmed)) {
+      return defaultBrandThemeColor;
+    }
+    return trimmed;
+  }
 
   // ─────────────────────────────────────────────────────────────
   // HELPER: Get Firebase Bearer Token headers
@@ -60,7 +80,7 @@ class WalletService {
         'workPhone': cardData['workPhone'] ?? cardData['phone'] ?? '',
         'website': cardData['website'] ?? '',
         'location': cardData['location'] ?? cardData['address'] ?? '',
-        'themeColor': cardData['themeColor'] ?? '#0A84FF',
+        'themeColor': normalizeThemeColor(cardData['themeColor']?.toString()),
         'avatarUrl': cardData['avatarUrl'] ?? cardData['photoURL'],
         'bannerUrl': cardData['bannerUrl'],
         'bio': cardData['bio'] ?? cardData['description'] ?? '',
@@ -185,6 +205,12 @@ class WalletService {
         .map((l) => {'platform': l.platform, 'url': l.url})
         .toList();
 
+    final resolvedThemeColor = normalizeThemeColor(
+      publicProfile?.themeColor ??
+          EmployeeBannerFetchService.instance.currentBrandData?.brandColor ??
+          activeProfile?.themeColor,
+    );
+
     return {
       'userId': resolvedUid,
       'cardSlug': resolvedSlug,
@@ -195,7 +221,7 @@ class WalletService {
       'workPhone': resolvedPhone,
       'website': resolvedWebsite,
       'location': resolvedLocation,
-      'themeColor': publicProfile?.themeColor ?? '#0A84FF',
+      'themeColor': resolvedThemeColor,
       'avatarUrl': resolvedAvatar,
       'bannerUrl': resolvedBanner,
       'bio': resolvedBio,
@@ -265,7 +291,7 @@ class WalletService {
       'workPhone': data['workPhone'] ?? '',
       'phone': data['workPhone'] ?? '',
       'website': data['website'] ?? '',
-      'themeColor': data['themeColor'] ?? '#0A84FF',
+      'themeColor': normalizeThemeColor(data['themeColor']?.toString()),
       'avatarUrl': data['avatarUrl'] ?? '',
       'bannerUrl': data['bannerUrl'] ?? '',
       'bio': data['bio'] ?? '',
@@ -472,9 +498,7 @@ class WalletService {
           }
         ]
       },
-      'hexBackgroundColor': (cardData['themeColor'] != null && cardData['themeColor'].toString().startsWith('#'))
-          ? cardData['themeColor']
-          : '#0A84FF',
+      'hexBackgroundColor': normalizeThemeColor(cardData['themeColor']?.toString()),
     };
 
     final claims = {

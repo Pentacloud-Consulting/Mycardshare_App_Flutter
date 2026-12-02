@@ -110,10 +110,23 @@ async function makeApiRequest(endpoint, method = "GET", body = null) {
 // ============================================
 // HELPERS
 // ============================================
+const ORANGE_BRAND_DEFAULT = "#D4642C";
+const LEGACY_BLUE_DEFAULTS = new Set([
+  "0A84FF",
+  "0052FF",
+  "3B82F6",
+  "4285F4",
+  "2563EB",
+  "6366F1",
+  "1E293B",
+]);
+
 function formatHexColor(color) {
-  if (!color) return "#1e293b";
-  let hex = color.replace("#", "");
-  if (!/^[0-9A-Fa-f]{6}$/.test(hex)) return "#1e293b";
+  if (!color || typeof color !== "string") return ORANGE_BRAND_DEFAULT;
+  const hex = color.trim().replace("#", "").toUpperCase();
+  if (!/^[0-9A-F]{6}$/.test(hex) || LEGACY_BLUE_DEFAULTS.has(hex)) {
+    return ORANGE_BRAND_DEFAULT;
+  }
   return `#${hex}`;
 }
 

@@ -57,7 +57,7 @@ export const GET = apiAdapter(async (request: NextRequest) => {
   }
 
   // 4. Enforce Enterprise Brand Lock if applicable
-  let themeColor = card.themeColor || "#0052FF";
+  let themeColor = card.themeColor || "#D4642C";
   let isColorLocked = false;
   let companyName = card.companyName || "";
   let companyLogo = card.companyLogo || null;

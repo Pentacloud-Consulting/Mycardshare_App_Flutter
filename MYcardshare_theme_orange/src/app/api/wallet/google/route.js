@@ -181,7 +181,7 @@ export const POST = apiAdapter(async (request) => {
         address: cardData.address,
         city: cardData.city,
         country: cardData.country,
-        themeColor: cardData.themeColor || "#1e293b",
+        themeColor: cardData.themeColor || "#D4642C",
         avatarUrl: cardData.avatarUrl,
         bannerUrl: cardData.bannerUrl,
         publicCardUrl: cardData.publicCardUrl,

@@ -13,7 +13,7 @@ class DashboardDigitalWallet extends StatelessWidget {
       children: [
         Row(
           children: const [
-            Icon(Icons.wallet_rounded, size: 18, color: Color(0xFF10B981)),
+            Icon(Icons.wallet_rounded, size: 18, color: Color(0xFFD4642C)),
             SizedBox(width: 8),
             Text(
               "Digital Wallet",
@@ -39,11 +39,11 @@ class DashboardDigitalWallet extends StatelessWidget {
                   width: 38,
                   height: 38,
                   decoration: BoxDecoration(
-                    color: const Color(0xFFF1F5F9),
+                    color: const Color(0xFFFAF6F2),
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: const Center(
-                    child: Icon(Icons.account_balance_wallet_rounded, color: Color(0xFF0052FF), size: 22),
+                    child: Icon(Icons.account_balance_wallet_rounded, color: Color(0xFFD4642C), size: 22),
                   ),
                 ),
                 onTap: () {
@@ -142,15 +142,15 @@ class DashboardDigitalWallet extends StatelessWidget {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFEFF6FF),
+                      color: const Color(0xFFFAF6F2),
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Text(
                       badge,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 9,
                         fontWeight: FontWeight.w700,
-                        color: Color(0xFF2563EB),
+                        color: Color(0xFFD4642C),
                       ),
                     ),
                   ),

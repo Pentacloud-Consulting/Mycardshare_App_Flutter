@@ -150,7 +150,10 @@ class EmployeeBannerFetchService extends ChangeNotifier {
                 (data['bannerUrl'] as String?);
             final rawLogo = (data['companyLogo'] as String?) ?? (data['logoUrl'] as String?);
             final compName = (data['companyName'] as String?)?.trim() ?? '';
-            final brandColor = (data['brandColor'] as String?) ?? (data['primaryColor'] as String?) ?? '#0052FF';
+            final rawBrand = (data['brandColor'] as String?) ?? (data['primaryColor'] as String?);
+            final brandColor = (rawBrand == null || rawBrand.isEmpty || rawBrand.toUpperCase() == '#0052FF' || rawBrand.toUpperCase() == '#0A84FF')
+                ? '#D4642C'
+                : rawBrand;
 
             _currentBrandData = EmployeeEnterpriseBrandData(
               enterpriseUid: entId,

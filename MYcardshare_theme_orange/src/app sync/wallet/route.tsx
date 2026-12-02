@@ -22,6 +22,25 @@ const DEFAULT_SAMSUNG_CERTIFICATE_ID =
 const DEFAULT_SAMSUNG_CARD_ID =
   process.env.SAMSUNG_CARD_ID || "3ir7iadicu000";
 
+const LEGACY_BLUE_COLORS = new Set([
+  "#0A84FF",
+  "#0052FF",
+  "#3B82F6",
+  "#4285F4",
+  "#2563EB",
+  "#6366F1",
+  "#1E293B",
+]);
+
+function resolveOrangeThemeColor(color?: string | null): string {
+  if (!color || typeof color !== "string") return "#D4642C";
+  const normalized = color.trim().toUpperCase();
+  if (!/^#[0-9A-F]{6}$/.test(normalized) || LEGACY_BLUE_COLORS.has(normalized)) {
+    return "#D4642C";
+  }
+  return normalized;
+}
+
 /**
  * UNIFIED WALLET SYNC ROUTE (APP <-> WEB)
  * 
@@ -66,7 +85,7 @@ export const GET = apiAdapter(async (request: NextRequest) => {
     workEmail: card?.email || user?.email || "",
     workPhone: card?.phone || user?.phone || "",
     website: card?.website || user?.website || "",
-    themeColor: card?.themeColor || card?.color || user?.themeColor || "#0A84FF",
+    themeColor: resolveOrangeThemeColor(card?.themeColor || card?.color || user?.themeColor),
     avatarUrl: normalizePublicImageUrl(card?.avatarUrl || user?.photoURL || user?.avatarUrl, publicBase) || null,
     bannerUrl: normalizePublicImageUrl(card?.bannerUrl || user?.bannerUrl, publicBase) || null,
     companyLogo: normalizePublicImageUrl(card?.companyLogo || user?.companyLogo, publicBase) || null,
@@ -126,7 +145,7 @@ export const POST = apiAdapter(async (request: NextRequest) => {
 
   // If local host or relative image, substitute with guaranteed cloud CDN placeholder so Google/Samsung doesn't reject pass
   if (!normalizedAvatar || normalizedAvatar.includes("localhost") || normalizedAvatar.includes("10.0.2.2")) {
-    normalizedAvatar = `https://ui-avatars.com/api/?name=${encodeURIComponent(fullName)}&background=0A84FF&color=fff&size=512`;
+    normalizedAvatar = `https://ui-avatars.com/api/?name=${encodeURIComponent(fullName)}&background=D4642C&color=fff&size=512`;
   }
 
   const cardSlug = cardData.cardSlug || uid;
@@ -146,7 +165,7 @@ export const POST = apiAdapter(async (request: NextRequest) => {
     workEmail: cardData.workEmail || cardData.email || "",
     workPhone: cardData.workPhone || cardData.phone || "",
     website: cardData.website || "",
-    themeColor: cardData.themeColor || "#0A84FF",
+    themeColor: resolveOrangeThemeColor(cardData.themeColor),
     avatarUrl: normalizedAvatar,
     bannerUrl: normalizedBanner || undefined,
     companyLogo: cardData.companyLogo,
@@ -249,6 +268,7 @@ export const POST = apiAdapter(async (request: NextRequest) => {
                 value: publicCardUrl,
                 alternateText: preparedCard.fullName,
               },
+              hexBackgroundColor: preparedCard.themeColor,
             },
           ],
         },

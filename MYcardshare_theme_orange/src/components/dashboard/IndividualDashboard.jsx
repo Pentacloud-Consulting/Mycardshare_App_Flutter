@@ -190,19 +190,19 @@ function WalletPreviewCard({ data, brand = "apple" }) {
 
   return (
     <div className="relative w-full max-w-[420px]">
-      {/* Aurora gradient halo */}
+      {/* Warm Orange gradient halo */}
       <div
         aria-hidden
-        className="absolute -inset-[1px] rounded-[30px] bg-[conic-gradient(from_140deg_at_50%_50%,rgba(99,102,241,0.55),rgba(6,182,212,0.45),rgba(167,139,250,0.45),rgba(99,102,241,0.55))] opacity-70 blur-[2px]"
+        className="absolute -inset-[1px] rounded-[30px] bg-[conic-gradient(from_140deg_at_50%_50%,rgba(212,100,44,0.55),rgba(232,130,78,0.45),rgba(255,163,112,0.4),rgba(212,100,44,0.55))] opacity-70 blur-[2px]"
       />
       {/* Soft outer glow */}
       <div
         aria-hidden
-        className="absolute -inset-6 rounded-[40px] bg-indigo-500/20 blur-3xl opacity-60"
+        className="absolute -inset-6 rounded-[40px] bg-[#D4642C]/20 blur-3xl opacity-60"
       />
 
       <article
-        className="relative overflow-hidden rounded-[28px] border border-white/10 bg-[linear-gradient(180deg,#0b1230_0%,#080f28_50%,#05091a_100%)] shadow-[0_30px_80px_-20px_rgba(0,0,0,0.7),0_0_0_1px_rgba(99,102,241,0.08)_inset]"
+        className="relative overflow-hidden rounded-[28px] border border-white/10 bg-[linear-gradient(180deg,#1F1916_0%,#16110E_50%,#0D0907_100%)] shadow-[0_30px_80px_-20px_rgba(0,0,0,0.7),0_0_0_1px_rgba(212,100,44,0.12)_inset]"
         aria-label={`${fullName} digital business card`}
       >
         {/* ── BANNER ── */}
@@ -217,13 +217,13 @@ function WalletPreviewCard({ data, brand = "apple" }) {
           ) : (
             <div
               aria-hidden
-              className="absolute inset-0 bg-[radial-gradient(80%_120%_at_20%_10%,rgba(99,102,241,0.55),transparent_60%),radial-gradient(80%_120%_at_90%_20%,rgba(6,182,212,0.45),transparent_55%),linear-gradient(180deg,#0c1535,#05091a)]"
+              className="absolute inset-0 bg-[radial-gradient(80%_120%_at_20%_10%,rgba(212,100,44,0.55),transparent_60%),radial-gradient(80%_120%_at_90%_20%,rgba(232,130,78,0.45),transparent_55%),linear-gradient(180deg,#2A1A12,#0D0907)]"
             />
           )}
           {/* readability gradient */}
           <div
             aria-hidden
-            className="absolute inset-0 bg-gradient-to-b from-black/10 via-black/40 to-[#05091a]"
+            className="absolute inset-0 bg-gradient-to-b from-black/10 via-black/40 to-[#0D0907]"
           />
 
           {/* Brand mark chip (top-left) */}
@@ -250,9 +250,9 @@ function WalletPreviewCard({ data, brand = "apple" }) {
           </div>
 
           {/* Ready pill (top-right) */}
-          <div className="absolute right-4 top-4 inline-flex items-center gap-1.5 rounded-full border border-cyan-400/25 bg-cyan-400/10 px-2.5 py-1 backdrop-blur-md">
-            <span className="h-1.5 w-1.5 rounded-full bg-cyan-300 shadow-[0_0_8px_rgba(34,211,238,0.9)]" />
-            <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-cyan-200">
+          <div className="absolute right-4 top-4 inline-flex items-center gap-1.5 rounded-full border border-[#D4642C]/35 bg-[#D4642C]/15 px-2.5 py-1 backdrop-blur-md">
+            <span className="h-1.5 w-1.5 rounded-full bg-[#FFA370] shadow-[0_0_8px_rgba(255,163,112,0.9)]" />
+            <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#FFA370]">
               Ready to add
             </span>
           </div>
@@ -263,7 +263,7 @@ function WalletPreviewCard({ data, brand = "apple" }) {
           <div className="flex items-end gap-4">
             {/* Avatar with mint status dot */}
             <div className="relative">
-              <div className="h-20 w-20 rounded-2xl border-2 border-[#05091a] bg-[#0c1535] overflow-hidden shadow-[0_10px_30px_rgba(0,0,0,0.6)]">
+              <div className="h-20 w-20 rounded-2xl border-2 border-[#0D0907] bg-[#1F1916] overflow-hidden shadow-[0_10px_30px_rgba(0,0,0,0.6)]">
                 {avatarUrl ? (
                   <img
                     src={avatarUrl}
@@ -292,7 +292,7 @@ function WalletPreviewCard({ data, brand = "apple" }) {
                   className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-2 py-0.5 mb-1.5 max-w-full"
                   title={companyName}
                 >
-                  <Building2 size={11} className="text-cyan-300 shrink-0" />
+                  <Building2 size={11} className="text-[#FFA370] shrink-0" />
                   <span className="truncate text-[10px] font-bold uppercase tracking-[0.12em] text-white/70">
                     {companyName}
                   </span>
@@ -327,8 +327,8 @@ function WalletPreviewCard({ data, brand = "apple" }) {
                   key={id}
                   className="flex items-center gap-3 rounded-xl border border-white/5 bg-white/[0.025] px-3 py-2.5"
                 >
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-indigo-500/20 to-cyan-400/10 border border-white/10">
-                    <Icon size={14} className="text-cyan-200" />
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-[#D4642C]/25 to-[#E8824E]/10 border border-white/10">
+                    <Icon size={14} className="text-[#FFA370]" />
                   </span>
                   <div className="min-w-0 flex-1">
                     <dt className="text-[9px] font-bold uppercase tracking-[0.16em] text-white/40">
@@ -351,7 +351,7 @@ function WalletPreviewCard({ data, brand = "apple" }) {
             <div className="mt-4 flex items-center gap-4 rounded-2xl border border-white/10 bg-gradient-to-br from-white/[0.04] to-transparent p-3">
               <MiniQR url={publicCardUrl} size={84} />
               <div className="min-w-0 flex-1">
-                <div className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-cyan-200/80">
+                <div className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-[#FFA370]">
                   <Sparkles size={11} />
                   Tap · Scan · Share
                 </div>

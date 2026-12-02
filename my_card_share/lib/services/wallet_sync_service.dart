@@ -37,7 +37,12 @@ class WalletSyncService {
             "avatarUrl": cardData['avatarUrl'] ?? "",
             "bannerUrl": cardData['bannerUrl'] ?? "",
             "cardSlug": cardData['cardSlug'] ?? cardData['slug'] ?? "",
-            "themeColor": cardData['themeColor'] ?? "#0A84FF",
+            "themeColor": (cardData['themeColor'] == null ||
+                    cardData['themeColor'].toString().isEmpty ||
+                    cardData['themeColor'].toString().toUpperCase() == '#0A84FF' ||
+                    cardData['themeColor'].toString().toUpperCase() == '#0052FF')
+                ? "#D4642C"
+                : cardData['themeColor'],
           },
         }),
       );

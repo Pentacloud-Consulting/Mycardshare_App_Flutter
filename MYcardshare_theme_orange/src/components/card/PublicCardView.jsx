@@ -89,7 +89,7 @@ function getStatusColor(status, fallback) {
 }
 
 export default function PublicCardView({ data }) {
-  const themeColor = data.themeColor || "#6366f1";
+  const themeColor = data.themeColor || "#D4642C";
   const cardLayout = data.cardLayout || "editorial";
 
   const [isBioExpanded, setIsBioExpanded] = useState(false);

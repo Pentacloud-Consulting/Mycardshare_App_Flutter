@@ -197,7 +197,7 @@ class IndividualProfileData {
     this.resumeFileName,
     this.brochureUrl,
     this.brochureFileName,
-    this.themeColor = '#0052FF',
+    this.themeColor = '#D4642C',
     this.isIntegrationEnabled = false,
     this.zapierWebhookUrl = '',
     DateTime? updatedAt,
@@ -364,7 +364,7 @@ class IndividualProfileStore extends ChangeNotifier {
     final rawSlug = (cardData['cardSlug'] ?? cardData['slug'])?.toString().trim();
     final slug = (rawSlug != null && rawSlug.isNotEmpty) ? rawSlug : generateCardSlug(name);
 
-    final color = (companyData?['brandColor'] ?? cardData['themeColor'])?.toString() ?? _activeProfile?.themeColor ?? '#0052FF';
+    final color = (companyData?['brandColor'] ?? cardData['themeColor'])?.toString() ?? _activeProfile?.themeColor ?? '#D4642C';
 
     _activeProfile = IndividualProfileData(
       uid: curUid,
@@ -759,7 +759,7 @@ class IndividualProfileStore extends ChangeNotifier {
             resumeFileName: profileData['resumeFileName'],
             brochureUrl: profileData['brochureUrl'],
             brochureFileName: profileData['brochureFileName'],
-            themeColor: profileData['themeColor'] ?? '#0052FF',
+            themeColor: profileData['themeColor'] ?? '#D4642C',
           );
           notifyListeners();
           debugPrint('[IndividualProfileStore] Successfully loaded profile via unified sync /api/sync/individual');
@@ -871,7 +871,7 @@ class IndividualProfileStore extends ChangeNotifier {
           resumeFileName: resumeFileName,
           brochureUrl: brochureUrl,
           brochureFileName: brochureFileName,
-          themeColor: (data['themeColor'] as String?) ?? '#0052FF',
+          themeColor: (data['themeColor'] as String?) ?? '#D4642C',
         );
         notifyListeners();
         debugPrint('[IndividualProfileStore] Loaded profile from Firestore users/$resolvedDocId: $resolvedName ($resolvedRole @ $resolvedComp)');

@@ -159,7 +159,7 @@ class GoogleWalletService {
               ),
             ],
           ),
-          backgroundColor: const Color(0xFF4285F4),
+          backgroundColor: const Color(0xFFD4642C),
           behavior: SnackBarBehavior.floating,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
           duration: const Duration(seconds: 4),
@@ -267,12 +267,12 @@ class GoogleWalletService {
                     Container(
                       padding: const EdgeInsets.all(8),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF4285F4).withAlpha(20),
+                        color: const Color(0xFFD4642C).withAlpha(24),
                         borderRadius: BorderRadius.circular(12),
                       ),
                       child: const Icon(
                         Icons.account_balance_wallet_rounded,
-                        color: Color(0xFF4285F4),
+                        color: Color(0xFFD4642C),
                         size: 26,
                       ),
                     ),
@@ -306,11 +306,15 @@ class GoogleWalletService {
                   width: double.infinity,
                   decoration: BoxDecoration(
                     gradient: const LinearGradient(
-                      colors: [Color(0xFF0B192C), Color(0xFF1E293B)],
+                      colors: [Color(0xFF1F1916), Color(0xFF100B09)],
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
                     ),
                     borderRadius: BorderRadius.circular(18),
+                    border: Border.all(
+                      color: const Color(0xFFD4642C).withAlpha(90),
+                      width: 1,
+                    ),
                     boxShadow: const [
                       BoxShadow(color: Color(0x35000000), blurRadius: 14, offset: Offset(0, 5)),
                     ],
@@ -327,7 +331,7 @@ class GoogleWalletService {
                           child: buildWalletImageWidget(
                             bannerUrl,
                             fallback: Container(
-                              color: const Color(0xFF1E3A8A),
+                              color: const Color(0xFFD4642C),
                               child: const Center(
                                 child: Icon(Icons.image, color: Colors.white24, size: 28),
                               ),
@@ -357,7 +361,7 @@ class GoogleWalletService {
                                   child: buildWalletImageWidget(
                                     avatarUrl,
                                     fallback: Container(
-                                      color: const Color(0xFF4285F4),
+                                      color: const Color(0xFFD4642C),
                                       alignment: Alignment.center,
                                       child: Text(
                                         name.trim().isNotEmpty ? name.trim()[0].toUpperCase() : 'U',
@@ -387,7 +391,7 @@ class GoogleWalletService {
                                         Text(
                                           title,
                                           style: const TextStyle(
-                                            color: Color(0xFF93C5FD),
+                                            color: Color(0xFFFFA370),
                                             fontSize: 12.5,
                                             fontWeight: FontWeight.w500,
                                           ),
@@ -479,18 +483,18 @@ class GoogleWalletService {
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
                                     const Icon(Icons.link_rounded,
-                                        color: Color(0xFF38BDF8), size: 14),
+                                        color: Color(0xFFFFA370), size: 14),
                                     const SizedBox(width: 4),
                                     Flexible(
                                       child: Text(
                                         'mycardshare.com/card/$cardSlug',
                                         overflow: TextOverflow.ellipsis,
                                         style: const TextStyle(
-                                          color: Color(0xFF38BDF8),
+                                          color: Color(0xFFFFA370),
                                           fontSize: 11.5,
                                           fontWeight: FontWeight.w600,
                                           decoration: TextDecoration.underline,
-                                          decorationColor: Color(0xFF38BDF8),
+                                          decorationColor: Color(0xFFFFA370),
                                         ),
                                       ),
                                     ),
@@ -511,18 +515,18 @@ class GoogleWalletService {
                 Container(
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFEFF6FF),
+                    color: const Color(0xFFFAF6F2),
                     borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: const Color(0xFFBFDBFE)),
+                    border: Border.all(color: const Color(0xFFD4642C).withAlpha(60)),
                   ),
                   child: const Row(
                     children: [
-                      Icon(Icons.info_outline_rounded, color: Color(0xFF3B82F6), size: 16),
+                      Icon(Icons.info_outline_rounded, color: Color(0xFFD4642C), size: 16),
                       SizedBox(width: 8),
                       Expanded(
                         child: Text(
                           'A branded pass will be generated and saved directly in your Google Wallet app.',
-                          style: TextStyle(fontSize: 11, color: Color(0xFF1D4ED8)),
+                          style: TextStyle(fontSize: 11, color: Color(0xFF9A3412)),
                         ),
                       ),
                     ],
@@ -561,7 +565,7 @@ class GoogleWalletService {
                       child: ElevatedButton(
                         onPressed: () => Navigator.of(ctx).pop(true),
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF4285F4),
+                          backgroundColor: const Color(0xFFD4642C),
                           foregroundColor: Colors.white,
                           elevation: 2,
                           shape: RoundedRectangleBorder(
@@ -620,11 +624,11 @@ class GoogleWalletService {
               width: 60,
               height: 60,
               decoration: BoxDecoration(
-                color: const Color(0xFFEFF6FF),
+                color: const Color(0xFFFAF6F2),
                 borderRadius: BorderRadius.circular(18),
               ),
               child: const Icon(Icons.account_balance_wallet_rounded,
-                  color: Color(0xFF0052FF), size: 30),
+                  color: Color(0xFFD4642C), size: 30),
             ),
             const SizedBox(height: 16),
             Text(
@@ -683,7 +687,7 @@ class GoogleWalletService {
                 icon: const Icon(Icons.open_in_browser_rounded, size: 18),
                 label: const Text('Open Card in Browser'),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF4285F4),
+                  backgroundColor: const Color(0xFFD4642C),
                   foregroundColor: Colors.white,
                   padding: const EdgeInsets.symmetric(vertical: 13),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),

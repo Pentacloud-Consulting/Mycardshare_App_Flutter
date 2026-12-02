@@ -37,6 +37,25 @@ interface WalletPayload {
   publicCardUrl?: string;
 }
 
+const LEGACY_BLUE_COLORS = new Set([
+  "#0A84FF",
+  "#0052FF",
+  "#3B82F6",
+  "#4285F4",
+  "#2563EB",
+  "#6366F1",
+  "#1E293B",
+]);
+
+function resolveOrangeThemeColor(color?: string): string {
+  if (!color || typeof color !== "string") return "#D4642C";
+  const normalized = color.trim().toUpperCase();
+  if (!/^#[0-9A-F]{6}$/.test(normalized) || LEGACY_BLUE_COLORS.has(normalized)) {
+    return "#D4642C";
+  }
+  return normalized;
+}
+
 export async function POST(req: NextRequest) {
   try {
     const body: WalletPayload = await req.json().catch(() => ({}));
@@ -51,7 +70,7 @@ export async function POST(req: NextRequest) {
       workEmail: body.workEmail || "",
       workPhone: body.workPhone || "",
       website: body.website || "",
-      themeColor: body.themeColor || "#0A84FF",
+      themeColor: resolveOrangeThemeColor(body.themeColor),
       avatarUrl: body.avatarUrl || "",
       bannerUrl: body.bannerUrl || "",
       publicCardUrl: body.publicCardUrl || `https://digitalbusinesscloudcard.com/card/${body.userId || "card"}`,
@@ -92,7 +111,7 @@ export async function POST(req: NextRequest) {
             },
           ],
         },
-        hexBackgroundColor: card.themeColor?.startsWith("#") ? card.themeColor : "#0A84FF",
+        hexBackgroundColor: resolveOrangeThemeColor(card.themeColor),
       };
 
       // If Service Account Private Key is provided in environment variables, generate Signed JWT

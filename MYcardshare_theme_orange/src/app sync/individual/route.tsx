@@ -155,7 +155,7 @@ export const GET = apiAdapter(async (request: NextRequest) => {
         avatarUrl: resolvedAvatar,
         photoURL: resolvedAvatar,
         bannerUrl: resolvedBanner,
-        themeColor: card?.themeColor || user?.themeColor || "#0052FF",
+        themeColor: card?.themeColor || user?.themeColor || "#D4642C",
         isPublished,
         socialLinks: socialLinksMap,
         cardUrl: `https://mycardshare.com/card/${slug}`,

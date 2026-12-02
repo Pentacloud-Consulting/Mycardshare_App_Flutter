@@ -222,7 +222,7 @@ class IndividualAuthService {
           'cardSlug': slug,
           'userStatus': 'Actively Networking',
           'cardStatus': 'Published',
-          'themeColor': '#0A84FF',
+          'themeColor': '#D4642C',
         });
         debugPrint('[IndividualAuthService] MongoDB card initialised via API');
       } catch (apiErr) {
@@ -366,7 +366,7 @@ class IndividualAuthService {
             'avatarUrl': resolvedPhotoUrl ?? '',
             'userStatus': 'Actively Networking',
             'cardStatus': 'Published',
-            'themeColor': '#0A84FF',
+            'themeColor': '#D4642C',
           });
         } catch (e) {
           debugPrint('[IndividualAuthService] Google new user API init skipped: $e');

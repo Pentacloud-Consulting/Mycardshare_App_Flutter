@@ -299,6 +299,7 @@ class WalletService {
     };
 
     String? saveUrl;
+    String? backendError;
 
     // ── 1. Backend se Google Wallet save link lo (/api/wallet/google, fallback /api/sync/wallet) ──
     try {
@@ -313,6 +314,7 @@ class WalletService {
         final resJson = jsonDecode(response.body) as Map<String, dynamic>;
         final ok = resJson['success'] as bool? ?? true;
         final errCode = resJson['error']?['code']?.toString() ?? '';
+        final errMsg = resJson['error']?['message']?.toString();
         if (ok) {
           saveUrl = _extractString(resJson, [
             'data.saveUrl', 'saveUrl', 'data.url', 'url',
@@ -320,25 +322,26 @@ class WalletService {
           ]);
           debugPrint('🎟️ [WalletService] Backend returned Google Wallet saveUrl: $saveUrl');
         } else {
-          debugPrint('⚠️ [WalletService] /api/wallet/google error: $errCode');
+          backendError = errMsg;
+          debugPrint('⚠️ [WalletService] /api/wallet/google error: $errCode ($errMsg)');
           if (errCode.contains('WALLET_PERMISSION') || errCode.contains('PERMISSION')) {
-            final cardUrl = 'https://mycardshare.com/card/$slug';
-            if (context != null && context.mounted) {
-              final launched = await _launchExternalUrl(cardUrl);
-              if (!launched) await launchUrl(Uri.parse(cardUrl), mode: LaunchMode.externalApplication);
-            }
             throw WalletException(
               title: 'Google Wallet Not Available',
-              message: 'Google Wallet API is not configured yet. Your card has been opened in browser instead.',
-              cardUrl: cardUrl,
+              message: errMsg ?? 'Google Wallet API permission is missing on the server.',
+              cardUrl: 'https://mycardshare.com/card/$slug',
             );
           }
         }
       } else {
+        try {
+          final errJson = jsonDecode(response.body) as Map<String, dynamic>;
+          backendError = errJson['error']?['message']?.toString();
+        } catch (_) {}
         debugPrint('⚠️ [WalletService] /api/wallet/google status ${response.statusCode}: ${response.body}');
       }
     } catch (e) {
       if (e is WalletException) rethrow;
+      backendError = e.toString();
       debugPrint('ℹ️ [WalletService] /api/wallet/google call note: $e');
     }
 
@@ -367,18 +370,28 @@ class WalletService {
             saveUrl = candidate;
             debugPrint('🎟️ [WalletService] /api/sync/wallet returned signed saveUrl');
           }
+        } else {
+          try {
+            final errJson = jsonDecode(syncRes.body) as Map<String, dynamic>;
+            backendError ??= errJson['error']?['message']?.toString();
+          } catch (_) {}
         }
       } catch (e) {
+        backendError ??= e.toString();
         debugPrint('ℹ️ [WalletService] /api/sync/wallet note: $e');
       }
     }
 
-    // ── 2. Fallback: If backend is offline or slow, open card URL directly ──
+    // ── 2. Do NOT silently hijack into Chrome web card when Google Wallet fails ──
     if (saveUrl == null || saveUrl.isEmpty) {
-      // Can't generate a valid unsigned JWT for Google Wallet — open card URL instead
       final cardUrl = 'https://mycardshare.com/card/$slug';
-      debugPrint('🎟️ [WalletService] No saveUrl — opening card URL: $cardUrl');
-      saveUrl = cardUrl;
+      throw WalletException(
+        title: 'Google Wallet Pass Unavailable',
+        message: backendError != null && backendError.isNotEmpty
+            ? 'Could not generate your Google Wallet pass ($backendError).'
+            : 'Could not connect to the Google Wallet pass service. Please ensure the backend server is updated and running.',
+        cardUrl: cardUrl,
+      );
     }
 
     // ── 3. Exact Web ki tarah system intent me open karo (LaunchMode.externalApplication) ──

@@ -444,10 +444,11 @@ class WalletService {
     // ── 2. Do NOT silently hijack into Chrome web card when Google Wallet fails ──
     if (saveUrl == null || saveUrl.isEmpty) {
       final cardUrl = 'https://mycardshare.com/card/$slug';
+      final errText = backendError;
       throw WalletException(
         title: 'Google Wallet Pass Unavailable',
-        message: backendError != null && backendError.isNotEmpty
-            ? 'Could not generate your Google Wallet pass ($backendError).'
+        message: (errText != null && errText.isNotEmpty)
+            ? 'Could not generate your Google Wallet pass ($errText).'
             : 'Could not connect to the Google Wallet pass service. Please ensure the backend server is updated and running.',
         cardUrl: cardUrl,
       );

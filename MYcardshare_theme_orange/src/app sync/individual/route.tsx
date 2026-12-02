@@ -80,22 +80,47 @@ export const GET = apiAdapter(async (request: NextRequest) => {
     user?.cardStatus === "Published" ||
     card?.isPublished !== false;
 
-  // Construct Social Links map
-  const socialLinksMap: Record<string, any> = {};
-  if (Array.isArray(card?.socialLinks)) {
-    card.socialLinks.forEach((link: any) => {
-      if (link && link.platform) {
-        socialLinksMap[link.platform] = link.url || "";
-      }
-    });
+  // Construct Social Links preserving array entries and newer source
+  const toMillis = (val: any): number => {
+    if (!val) return 0;
+    if (typeof val?.toMillis === "function") return val.toMillis();
+    const ms = new Date(val).getTime();
+    return Number.isNaN(ms) ? 0 : ms;
+  };
+  const cardUpdatedMs = Math.max(toMillis(card?.updatedAt), toMillis(card?.lastUpdated));
+  const userUpdatedMs = toMillis(user?.updatedAt);
+
+  const cardArray = Array.isArray(card?.socialLinks)
+    ? card.socialLinks.filter((l: any) => l && l.platform && String(l.url || "").trim())
+    : [];
+  const userArray = Array.isArray(user?.socialLinks)
+    ? user.socialLinks.filter((l: any) => l && l.platform && String(l.url || "").trim())
+    : [];
+
+  let resolvedSocialLinksList: Array<{ platform: string; url: string }> = [];
+  if (userArray.length > 0 && (cardArray.length === 0 || userUpdatedMs >= cardUpdatedMs)) {
+    resolvedSocialLinksList = userArray.map((l: any) => ({
+      platform: String(l.platform),
+      url: String(l.url).trim(),
+    }));
+  } else if (cardArray.length > 0) {
+    resolvedSocialLinksList = cardArray.map((l: any) => ({
+      platform: String(l.platform),
+      url: String(l.url).trim(),
+    }));
   } else if (card?.socialLinks && typeof card.socialLinks === "object") {
-    Object.assign(socialLinksMap, card.socialLinks);
+    resolvedSocialLinksList = Object.entries(card.socialLinks)
+      .filter(([, url]) => String(url || "").trim())
+      .map(([platform, url]) => ({ platform, url: String(url).trim() }));
   }
 
-  // Fallback to direct fields
-  ["linkedin", "whatsapp", "twitter", "instagram", "github", "facebook", "youtube"].forEach((p) => {
-    if ((card as any)?.[p] && !socialLinksMap[p]) {
-      socialLinksMap[p] = (card as any)[p];
+  // Fallback to direct fields if not present in resolved list
+  const seenPlatforms = new Set(resolvedSocialLinksList.map((l) => l.platform.trim().toLowerCase()));
+  ["linkedin", "whatsapp", "twitter", "instagram", "github", "facebook", "youtube", "calendly", "telegram", "pinterest", "portfolio", "website"].forEach((p) => {
+    const val = (card as any)?.[p] || (user as any)?.[p];
+    if (typeof val === "string" && val.trim() && !seenPlatforms.has(p)) {
+      resolvedSocialLinksList.push({ platform: p, url: val.trim() });
+      seenPlatforms.add(p);
     }
   });
 
@@ -156,8 +181,12 @@ export const GET = apiAdapter(async (request: NextRequest) => {
         photoURL: resolvedAvatar,
         bannerUrl: resolvedBanner,
         themeColor: card?.themeColor || user?.themeColor || "#D4642C",
+        templateStyle: card?.templateStyle || user?.templateStyle || "0",
         isPublished,
-        socialLinks: socialLinksMap,
+        socialLinks: resolvedSocialLinksList,
+        updatedAt: Math.max(cardUpdatedMs, userUpdatedMs)
+          ? new Date(Math.max(cardUpdatedMs, userUpdatedMs)).toISOString()
+          : undefined,
         cardUrl: `https://mycardshare.com/card/${slug}`,
       },
 

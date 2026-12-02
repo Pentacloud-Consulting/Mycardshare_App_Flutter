@@ -29,11 +29,11 @@ class SocialLinkItem {
       final cleanUrl = url.trim();
       if (cleanUrl.isEmpty) return;
 
-      final normKey = platform.trim().toLowerCase();
-      if (seen.contains(normKey)) return;
-
       final displayPlatform = formatPlatformName(platform);
-      seen.add(normKey);
+      final dedupKey = '${displayPlatform.toLowerCase()}|${cleanUrl.toLowerCase()}';
+      if (seen.contains(dedupKey)) return;
+
+      seen.add(dedupKey);
       result.add(SocialLinkItem(platform: displayPlatform, url: cleanUrl));
     }
 
@@ -365,6 +365,14 @@ class IndividualProfileStore extends ChangeNotifier {
     final slug = (rawSlug != null && rawSlug.isNotEmpty) ? rawSlug : generateCardSlug(name);
 
     final color = (companyData?['brandColor'] ?? cardData['themeColor'])?.toString() ?? _activeProfile?.themeColor ?? '#D4642C';
+    final parsedSyncedLinks = SocialLinkItem.parseList(cardData['socialLinks'], cardData);
+    final rawCardUpdated = cardData['updatedAt'] ?? cardData['lastUpdated'];
+    final cardUpdatedAt = rawCardUpdated != null ? DateTime.tryParse(rawCardUpdated.toString()) : null;
+    final hasNewerLocalLinks = _activeProfile != null &&
+        _activeProfile!.socialLinks.isNotEmpty &&
+        (parsedSyncedLinks.isEmpty ||
+            (cardUpdatedAt == null || cardUpdatedAt.isBefore(_activeProfile!.updatedAt)));
+    final resolvedLinks = hasNewerLocalLinks ? _activeProfile!.socialLinks : parsedSyncedLinks;
 
     _activeProfile = IndividualProfileData(
       uid: curUid,
@@ -377,7 +385,7 @@ class IndividualProfileStore extends ChangeNotifier {
       phoneNumber: phone,
       websiteUrl: cardData['website']?.toString() ?? _activeProfile?.websiteUrl ?? '',
       templateStyle: cardData['templateStyle']?.toString() ?? _activeProfile?.templateStyle ?? '0',
-      socialLinks: SocialLinkItem.parseList(cardData['socialLinks'], cardData),
+      socialLinks: resolvedLinks,
       companyName: comp,
       shortBio: bio,
       networkingStatus: status,
@@ -727,53 +735,7 @@ class IndividualProfileStore extends ChangeNotifier {
           ? currentAuth.photoURL!.trim()
           : null;
 
-      // 1. Try fetching unified synced profile from Next.js API (/api/sync/individual)
-      try {
-        final syncRes = await IndividualApiService.get('/api/sync/individual');
-        if (syncRes['success'] == true && syncRes['data'] != null) {
-          final profileData = (syncRes['data']['profile'] ?? syncRes['data']) as Map<String, dynamic>;
-          final rawPhoto = profileData['avatarUrl'] ?? profileData['photoURL'];
-          final rawBanner = profileData['bannerUrl'];
-          final rawSlug = profileData['cardSlug'] ?? profileData['slug'];
-
-          _activeProfile = IndividualProfileData(
-            uid: profileData['uid'] ?? uid,
-            fullName: profileData['fullName'] ?? fullName,
-            email: profileData['email'] ?? email,
-            cardSlug: rawSlug != null && rawSlug.toString().isNotEmpty
-                ? rawSlug.toString()
-                : generateCardSlug(fullName),
-            profilePhoto: (rawPhoto != null && rawPhoto.toString().isNotEmpty) ? rawPhoto.toString() : authPhoto,
-            bannerPhoto: (rawBanner != null && rawBanner.toString().isNotEmpty) ? rawBanner.toString() : null,
-            jobTitle: profileData['jobTitle'] ?? '',
-            phoneNumber: profileData['phone'] ?? profileData['phoneNumber'] ?? '',
-            websiteUrl: profileData['website'] ?? profileData['websiteUrl'] ?? '',
-            templateStyle: profileData['themeColor'] ?? '0',
-            socialLinks: SocialLinkItem.parseList(profileData['socialLinks'], profileData),
-            companyName: profileData['company'] ?? profileData['companyName'] ?? '',
-            shortBio: profileData['bio'] ?? profileData['shortBio'] ?? '',
-            networkingStatus: profileData['networkingStatus'] ?? 'Actively Networking',
-            city: profileData['city'] ?? '',
-            country: profileData['country'] ?? '',
-            address: profileData['address'] ?? '',
-            focusAreas: profileData['focusAreas']?.toString() ?? '',
-            experience: profileData['experience'] ?? '',
-            calendly: profileData['calendly'] ?? '',
-            resumeUrl: profileData['resumeUrl'],
-            resumeFileName: profileData['resumeFileName'],
-            brochureUrl: profileData['brochureUrl'],
-            brochureFileName: profileData['brochureFileName'],
-            themeColor: profileData['themeColor'] ?? '#D4642C',
-          );
-          notifyListeners();
-          debugPrint('[IndividualProfileStore] Successfully loaded profile via unified sync /api/sync/individual');
-          return;
-        }
-      } catch (syncErr) {
-        debugPrint('[IndividualProfileStore] /api/sync/individual note: $syncErr');
-      }
-
-      // 2. Primary / Fallback to Firestore users/{uid} document with full emailDocId merge
+      // 1. Read Firestore users/{uid} (with emailDocId merge) AND /api/sync/individual
       final Map<String, dynamic> mergedData = {};
       String resolvedDocId = uid;
 
@@ -807,78 +769,130 @@ class IndividualProfileStore extends ChangeNotifier {
         } catch (_) {}
       }
 
-      if (mergedData.isNotEmpty) {
+      Map<String, dynamic>? apiProfileData;
+      try {
+        final syncRes = await IndividualApiService.get('/api/sync/individual');
+        if (syncRes['success'] == true && syncRes['data'] != null) {
+          apiProfileData = (syncRes['data']['profile'] ?? syncRes['data']) as Map<String, dynamic>;
+        }
+      } catch (syncErr) {
+        debugPrint('[IndividualProfileStore] /api/sync/individual note: $syncErr');
+      }
+
+      if (mergedData.isNotEmpty || apiProfileData != null) {
         final data = mergedData;
+        final api = apiProfileData ?? const <String, dynamic>{};
+
+        DateTime? parseTs(dynamic raw) {
+          if (raw == null) return null;
+          if (raw is Timestamp) return raw.toDate();
+          if (raw is DateTime) return raw;
+          return DateTime.tryParse(raw.toString());
+        }
+
+        final fsUpdated = parseTs(data['updatedAt']);
+        final apiUpdated = parseTs(api['updatedAt'] ?? api['lastUpdated']);
+        final preferApi = api.isNotEmpty &&
+            (data.isEmpty || (apiUpdated != null && fsUpdated != null && apiUpdated.isAfter(fsUpdated)));
+
+        final fsLinks = SocialLinkItem.parseList(data['socialLinks'], data);
+        final apiLinks = api.isNotEmpty
+            ? SocialLinkItem.parseList(api['socialLinks'], api)
+            : <SocialLinkItem>[];
+
+        final List<SocialLinkItem> resolvedSocialLinks;
+        if (preferApi && apiLinks.isNotEmpty) {
+          resolvedSocialLinks = apiLinks;
+        } else if (fsLinks.isNotEmpty) {
+          resolvedSocialLinks = fsLinks;
+        } else {
+          resolvedSocialLinks = apiLinks;
+        }
+
         final rawPhoto = data['profilePhoto'] ??
             data['avatarUrl'] ??
             data['photoURL'] ??
             data['photoUrl'] ??
             data['picture'] ??
-            data['profileImage'];
+            data['profileImage'] ??
+            api['avatarUrl'] ??
+            api['photoURL'];
         final photo = ImageUrlFormatter.format(rawPhoto?.toString()) ?? authPhoto;
         final rawBanner = data['bannerPhoto'] ??
             data['bannerUrl'] ??
             data['companyBanner'] ??
-            data['coverImage'];
+            data['coverImage'] ??
+            api['bannerUrl'];
         final banner = ImageUrlFormatter.format(rawBanner?.toString());
 
         final resolvedName = (data['fullName'] as String?)?.trim().isNotEmpty == true
             ? (data['fullName'] as String).trim()
             : ((data['name'] as String?)?.trim().isNotEmpty == true
                 ? (data['name'] as String).trim()
-                : (fullName.trim().isNotEmpty ? fullName.trim() : (email.contains('@') ? email.split('@').first : 'User')));
+                : ((api['fullName'] as String?)?.trim().isNotEmpty == true
+                    ? (api['fullName'] as String).trim()
+                    : (fullName.trim().isNotEmpty ? fullName.trim() : (email.contains('@') ? email.split('@').first : 'User'))));
 
         final resolvedRole = (data['jobTitle'] as String?)?.trim().isNotEmpty == true && (data['jobTitle'] as String).trim() != 'Employee' && (data['jobTitle'] as String).trim() != 'Member'
             ? (data['jobTitle'] as String).trim()
             : ((data['roleTitle'] as String?)?.trim().isNotEmpty == true && (data['roleTitle'] as String).trim() != 'Employee' && (data['roleTitle'] as String).trim() != 'Member'
                 ? (data['roleTitle'] as String).trim()
-                : '');
+                : ((api['jobTitle'] as String?)?.trim() ?? ''));
 
         final resolvedComp = (data['companyName'] as String?)?.trim().isNotEmpty == true && (data['companyName'] as String).trim() != 'Enterprise Workspace'
             ? (data['companyName'] as String).trim()
             : ((data['company'] as String?)?.trim().isNotEmpty == true && (data['company'] as String).trim() != 'Enterprise Workspace'
                 ? (data['company'] as String).trim()
-                : '');
+                : ((api['company'] ?? api['companyName'])?.toString().trim() ?? ''));
 
-        final resumeUrl = data['resumeUrl'] as String?;
-        final resumeFileName = data['resumeFileName'] as String?;
-        final brochureUrl = data['brochureUrl'] as String?;
-        final brochureFileName = data['brochureFileName'] as String?;
+        final resumeUrl = (data['resumeUrl'] as String?) ?? (api['resumeUrl'] as String?);
+        final resumeFileName = (data['resumeFileName'] as String?) ?? (api['resumeFileName'] as String?);
+        final brochureUrl = (data['brochureUrl'] as String?) ?? (api['brochureUrl'] as String?);
+        final brochureFileName = (data['brochureFileName'] as String?) ?? (api['brochureFileName'] as String?);
 
-        final cardStatusStr = (data['cardStatus'] as String?) ?? (data['profileStatus'] as String?);
+        final cardStatusStr = (data['cardStatus'] as String?) ??
+            (data['profileStatus'] as String?) ??
+            (api['isPublished'] == false ? 'Draft' : null);
         if (cardStatusStr != null && cardStatusStr.trim().isNotEmpty) {
           PublishUnpublishService.instance.syncFromStatus(cardStatusStr);
         }
 
+        final resolvedSlug = (data['cardSlug'] as String?)?.trim().isNotEmpty == true
+            ? (data['cardSlug'] as String).trim()
+            : ((api['cardSlug'] ?? api['slug'])?.toString().trim().isNotEmpty == true
+                ? (api['cardSlug'] ?? api['slug']).toString().trim()
+                : generateCardSlug(resolvedName));
+
         _activeProfile = IndividualProfileData(
-          uid: uid.isNotEmpty ? uid : resolvedDocId,
+          uid: uid.isNotEmpty ? uid : (api['uid']?.toString() ?? resolvedDocId),
           fullName: resolvedName,
-          email: data['email'] ?? email,
-          cardSlug: data['cardSlug'] ?? generateCardSlug(resolvedName),
+          email: data['email'] ?? api['email'] ?? email,
+          cardSlug: resolvedSlug,
           profilePhoto: photo,
           bannerPhoto: banner,
           jobTitle: resolvedRole,
-          phoneNumber: data['phoneNumber'] ?? data['phone'] ?? '',
-          websiteUrl: data['websiteUrl'] ?? data['website'] ?? '',
-          templateStyle: data['templateStyle'] ?? '0',
-          socialLinks: SocialLinkItem.parseList(data['socialLinks'], data),
+          phoneNumber: data['phoneNumber'] ?? data['phone'] ?? api['phone'] ?? '',
+          websiteUrl: data['websiteUrl'] ?? data['website'] ?? api['website'] ?? '',
+          templateStyle: (data['templateStyle'] ?? api['templateStyle'] ?? '0').toString(),
+          socialLinks: resolvedSocialLinks,
           companyName: resolvedComp,
-          shortBio: data['shortBio'] ?? data['bio'] ?? '',
-          networkingStatus: data['networkingStatus'] ?? data['userStatus'] ?? 'Actively Networking',
-          city: (data['city'] as String?) ?? '',
-          country: (data['country'] as String?) ?? '',
-          address: (data['address'] as String?) ?? '',
-          focusAreas: (data['focusAreas'] as String?) ?? '',
-          experience: (data['experience'] as String?) ?? '',
-          calendly: (data['calendly'] as String?) ?? '',
+          shortBio: data['shortBio'] ?? data['bio'] ?? api['bio'] ?? '',
+          networkingStatus: data['networkingStatus'] ?? data['userStatus'] ?? api['networkingStatus'] ?? 'Actively Networking',
+          city: (data['city'] as String?) ?? (api['city'] as String?) ?? '',
+          country: (data['country'] as String?) ?? (api['country'] as String?) ?? '',
+          address: (data['address'] as String?) ?? (api['address'] as String?) ?? '',
+          focusAreas: (data['focusAreas'] ?? api['focusAreas'])?.toString() ?? '',
+          experience: (data['experience'] as String?) ?? (api['experience'] as String?) ?? '',
+          calendly: (data['calendly'] as String?) ?? (api['calendly'] as String?) ?? '',
           resumeUrl: resumeUrl,
           resumeFileName: resumeFileName,
           brochureUrl: brochureUrl,
           brochureFileName: brochureFileName,
-          themeColor: (data['themeColor'] as String?) ?? '#D4642C',
+          themeColor: (data['themeColor'] as String?) ?? (api['themeColor'] as String?) ?? '#D4642C',
+          updatedAt: fsUpdated ?? apiUpdated ?? DateTime.now(),
         );
         notifyListeners();
-        debugPrint('[IndividualProfileStore] Loaded profile from Firestore users/$resolvedDocId: $resolvedName ($resolvedRole @ $resolvedComp)');
+        debugPrint('[IndividualProfileStore] Loaded profile (${resolvedSocialLinks.length} social links): $resolvedName');
         return;
       }
 

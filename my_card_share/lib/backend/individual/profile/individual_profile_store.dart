@@ -337,10 +337,20 @@ class IndividualProfileStore extends ChangeNotifier {
         ? rawCompany
         : (_activeProfile?.companyName.isNotEmpty == true ? _activeProfile!.companyName : 'Enterprise Workspace');
 
-    final rawPhoto = (cardData['avatarUrl'] ?? cardData['avatar'] ?? cardData['photoURL'])?.toString().trim();
+    final rawPhoto = _firstNonEmptyImage([
+      cardData['avatarUrl'],
+      cardData['avatar'],
+      cardData['photoURL'],
+      cardData['profilePhoto'],
+    ]);
     final photo = ImageUrlFormatter.format(rawPhoto) ?? _activeProfile?.profilePhoto;
 
-    final rawBanner = (cardData['bannerUrl'] ?? companyData?['companyBanner'] ?? companyData?['bannerUrl'])?.toString().trim();
+    final rawBanner = _firstNonEmptyImage([
+      cardData['bannerUrl'],
+      cardData['bannerPhoto'],
+      companyData?['companyBanner'],
+      companyData?['bannerUrl'],
+    ]);
     final banner = ImageUrlFormatter.format(rawBanner) ?? _activeProfile?.bannerPhoto;
 
     final rawBio = (cardData['bio'] ?? cardData['shortBio'])?.toString().trim() ?? '';
@@ -492,6 +502,16 @@ class IndividualProfileStore extends ChangeNotifier {
   }
 
   bool get hasCompletedOnboarding => _activeProfile != null && _activeProfile!.jobTitle.isNotEmpty;
+
+  static String? _firstNonEmptyImage(List<dynamic> candidates) {
+    for (final candidate in candidates) {
+      if (candidate == null) continue;
+      final s = candidate.toString().trim();
+      if (s.isEmpty || s.startsWith('blob:')) continue;
+      return s;
+    }
+    return null;
+  }
 
   /// Helper to generate card slug from Full Name
   static String generateCardSlug(String name) {
@@ -809,21 +829,25 @@ class IndividualProfileStore extends ChangeNotifier {
           resolvedSocialLinks = apiLinks;
         }
 
-        final rawPhoto = data['profilePhoto'] ??
-            data['avatarUrl'] ??
-            data['photoURL'] ??
-            data['photoUrl'] ??
-            data['picture'] ??
-            data['profileImage'] ??
-            api['avatarUrl'] ??
-            api['photoURL'];
-        final photo = ImageUrlFormatter.format(rawPhoto?.toString()) ?? authPhoto;
-        final rawBanner = data['bannerPhoto'] ??
-            data['bannerUrl'] ??
-            data['companyBanner'] ??
-            data['coverImage'] ??
-            api['bannerUrl'];
-        final banner = ImageUrlFormatter.format(rawBanner?.toString());
+        final rawPhoto = _firstNonEmptyImage([
+          data['profilePhoto'],
+          data['avatarUrl'],
+          data['photoURL'],
+          data['photoUrl'],
+          data['picture'],
+          data['profileImage'],
+          api['avatarUrl'],
+          api['photoURL'],
+        ]);
+        final photo = ImageUrlFormatter.format(rawPhoto) ?? authPhoto;
+        final rawBanner = _firstNonEmptyImage([
+          data['bannerPhoto'],
+          data['bannerUrl'],
+          data['companyBanner'],
+          data['coverImage'],
+          api['bannerUrl'],
+        ]);
+        final banner = ImageUrlFormatter.format(rawBanner);
 
         final resolvedName = (data['fullName'] as String?)?.trim().isNotEmpty == true
             ? (data['fullName'] as String).trim()

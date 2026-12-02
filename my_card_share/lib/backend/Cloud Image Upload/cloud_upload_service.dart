@@ -1,10 +1,11 @@
-﻿import 'dart:io';
-import 'dart:convert';
+﻿import 'dart:convert';
+import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 // ignore: depend_on_referenced_packages
 import 'package:http_parser/http_parser.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import '../individual/api_service.dart';
 
 /// Cloud Upload Service for uploading avatars, cover banners, and company logos
 /// to the Next.js cloud sync endpoint (/api/sync/cloud-upload) with Firebase Storage
@@ -13,7 +14,7 @@ class CloudUploadService {
   CloudUploadService._internal();
   static final CloudUploadService instance = CloudUploadService._internal();
 
-  static const String baseUrl = "https://mycardshare.com";
+  static String get baseUrl => IndividualApiService.baseUrl;
 
   static Future<Map<String, String>> _getHeaders() async {
     final user = FirebaseAuth.instance.currentUser;
@@ -23,29 +24,53 @@ class CloudUploadService {
     };
   }
 
-  /// 1. UPLOAD IMAGE FILE (Avatar / Banner / Company Logo) via Multipart Form-Data
+  /// Backward-compatible File upload wrapper delegating to [uploadImageBytes].
   static Future<String?> uploadImageFile({
     required File imageFile,
     required String category, // "avatar" | "banner" | "logo"
+  }) async {
+    try {
+      final bytes = await imageFile.readAsBytes();
+      final name = imageFile.path.split(RegExp(r'[/\\]')).last;
+      final ext = name.split('.').last.toLowerCase();
+      final mimeType = ext == 'png'
+          ? 'image/png'
+          : ext == 'webp'
+              ? 'image/webp'
+              : 'image/jpeg';
+      return await uploadImageBytes(
+        bytes: bytes,
+        filename: name.isNotEmpty ? name : '${category}_${DateTime.now().millisecondsSinceEpoch}.jpg',
+        category: category,
+        mimeType: mimeType,
+      );
+    } catch (e) {
+      debugPrint('[CloudUploadService] uploadImageFile error: $e');
+      return null;
+    }
+  }
+
+  /// 1. UPLOAD IMAGE BYTES (Works across Web, Android, and iOS)
+  static Future<String?> uploadImageBytes({
+    required Uint8List bytes,
+    required String filename,
+    required String category, // "avatar" | "banner" | "logo"
+    String mimeType = "image/jpeg",
   }) async {
     try {
       final headers = await _getHeaders();
       final uri = Uri.parse("$baseUrl/api/sync/cloud-upload");
       var request = http.MultipartRequest("POST", uri);
       request.headers.addAll(headers);
-      final ext = imageFile.path.split('.').last.toLowerCase();
-      final mimeType = ext == 'png'
-          ? 'image/png'
-          : ext == 'webp'
-              ? 'image/webp'
-              : 'image/jpeg';
-
       request.fields["category"] = category;
-      request.files.add(await http.MultipartFile.fromPath(
-        "file",
-        imageFile.path,
-        contentType: MediaType.parse(mimeType),
-      ));
+      request.files.add(
+        http.MultipartFile.fromBytes(
+          "file",
+          bytes,
+          filename: filename,
+          contentType: MediaType.parse(mimeType),
+        ),
+      );
 
       var streamedResponse = await request.send().timeout(const Duration(seconds: 20));
       var response = await http.Response.fromStream(streamedResponse).timeout(const Duration(seconds: 20));
@@ -53,13 +78,13 @@ class CloudUploadService {
       if (response.statusCode == 200) {
         final json = jsonDecode(response.body);
         final publicUrl = json["data"]?["url"] ?? json["data"]?["publicUrl"] ?? json["url"];
-        debugPrint("[CloudUploadService] Successfully uploaded to Cloud: $publicUrl");
+        debugPrint("[CloudUploadService] Successfully uploaded bytes to Cloud: $publicUrl");
         return publicUrl as String?;
       } else {
         debugPrint("[CloudUploadService] Server returned status ${response.statusCode}: ${response.body}");
       }
     } catch (e) {
-      debugPrint("[CloudUploadService] Image upload error: $e");
+      debugPrint("[CloudUploadService] Image bytes upload error: $e");
     }
     return null;
   }

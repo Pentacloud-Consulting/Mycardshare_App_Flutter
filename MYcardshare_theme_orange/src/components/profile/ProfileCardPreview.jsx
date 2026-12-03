@@ -452,13 +452,13 @@ END:VCARD`;
             style={socials.length >= 8 ? { maxWidth: "270px" } : {}}
           >
             {socials.length > 0 ? (
-              socials.map((s) => {
+              socials.map((s, idx) => {
                 const Icon = socialIcons[s.id] || LinkIcon;
                 const customIconPath = customIcons[s.id];
                 const url = resolveSocialUrl(s.id, s.value);
                 return (
                   <motion.a
-                    key={s.id}
+                    key={`${s.id}-${idx}`}
                     href={url}
                     target="_blank"
                     rel="noopener noreferrer"

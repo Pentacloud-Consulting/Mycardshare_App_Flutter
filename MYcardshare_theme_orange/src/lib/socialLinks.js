@@ -102,7 +102,9 @@ function parseSocialLinksCollection(socialLinks) {
       );
       const rawValue = item.url ?? item.value ?? item.link;
       const value = typeof rawValue === "string" ? rawValue.trim() : "";
-      if (key && value) {
+      // Keep the first entry per platform so a trailing generic link does not
+      // overwrite the user's primary link for that platform.
+      if (key && value && !parsed[key]) {
         parsed[key] = value;
       }
     }
@@ -113,7 +115,7 @@ function parseSocialLinksCollection(socialLinks) {
     for (const [rawKey, rawValue] of Object.entries(socialLinks)) {
       const key = normalizeSocialPlatform(rawKey);
       const value = typeof rawValue === "string" ? rawValue.trim() : "";
-      if (key && value) {
+      if (key && value && !parsed[key]) {
         parsed[key] = value;
       }
     }
@@ -123,12 +125,41 @@ function parseSocialLinksCollection(socialLinks) {
 }
 
 /**
+ * Extracts only top-level flat social fields (ignoring `socialLinks` arrays).
+ */
+export function extractFlatSocialLinksMap(data) {
+  const result = {};
+  if (!data || typeof data !== "object") return result;
+  for (const id of SOCIAL_PLATFORM_IDS) {
+    const val =
+      id === "website"
+        ? (typeof data.website === "string" && data.website.trim()) ||
+          (typeof data.websiteUrl === "string" && data.websiteUrl.trim()) ||
+          ""
+        : typeof data[id] === "string"
+          ? data[id].trim()
+          : "";
+    if (val) result[id] = val;
+  }
+  return result;
+}
+
+/**
  * Resolves social URLs for display, checking `data.socialLinks`, alternative
  * aliases (`socials`, `social_links`, `links`), and top-level flat fields.
+ * When `data.socialLinks` is an explicit non-empty array (e.g. synced from the
+ * mobile app), it is treated as the source of truth so removed flat fields are
+ * not resurrected (except `website`/`websiteUrl`, which has its own form field).
  */
 export function extractSocialLinksMap(data) {
   const result = {};
   if (!data || typeof data !== "object") return result;
+
+  const hasExplicitArray =
+    Array.isArray(data.socialLinks) &&
+    data.socialLinks.some(
+      (item) => item && typeof item === "object" && String(item.url ?? item.value ?? item.link ?? "").trim()
+    );
 
   const collections = [
     data.socialLinks,
@@ -140,13 +171,27 @@ export function extractSocialLinksMap(data) {
 
   const mergedCollection = {};
   for (const col of collections) {
-    Object.assign(mergedCollection, parseSocialLinksCollection(col));
+    for (const [k, v] of Object.entries(parseSocialLinksCollection(col))) {
+      if (!mergedCollection[k]) mergedCollection[k] = v;
+    }
   }
 
   for (const id of SOCIAL_PLATFORM_IDS) {
     const flatValue =
-      typeof data[id] === "string" ? data[id].trim() : "";
-    const resolved = mergedCollection[id] || flatValue;
+      id === "website"
+        ? (typeof data.website === "string" && data.website.trim()) ||
+          (typeof data.websiteUrl === "string" && data.websiteUrl.trim()) ||
+          ""
+        : typeof data[id] === "string"
+          ? data[id].trim()
+          : "";
+
+    const resolved = hasExplicitArray
+      ? id === "website"
+        ? mergedCollection[id] || flatValue
+        : mergedCollection[id]
+      : mergedCollection[id] || flatValue;
+
     if (resolved) {
       result[id] = resolved;
     }
@@ -203,7 +248,7 @@ export function buildFlatSocialUpdates(cardData) {
  * web portal saves flat social inputs so mobile/web remain synchronized).
  */
 export function buildSocialLinksArrayFromData(data) {
-  const map = extractSocialLinksMap(data);
+  const map = extractFlatSocialLinksMap(data);
   return Object.entries(map)
     .filter(([id, val]) => id !== "website" && Boolean(val))
     .map(([id, url]) => ({
@@ -214,9 +259,43 @@ export function buildSocialLinksArrayFromData(data) {
 
 /**
  * Returns the ordered `{ id, value }` list expected by public card views
- * and previews.
+ * and previews. Preserves exact `data.socialLinks` order (and multi-link entries)
+ * when an explicit `socialLinks` array is present.
  */
 export function getOrderedSocials(data) {
+  if (data && Array.isArray(data.socialLinks) && data.socialLinks.length > 0) {
+    const ordered = [];
+    const seen = new Set();
+    let hasWebsite = false;
+
+    for (const item of data.socialLinks) {
+      if (!item || typeof item !== "object") continue;
+      const id = normalizeSocialPlatform(
+        item.platform || item.name || item.label || item.id
+      );
+      const rawValue = item.url ?? item.value ?? item.link;
+      const value = typeof rawValue === "string" ? rawValue.trim() : "";
+      if (!id || !value) continue;
+
+      const dedupKey = `${id}|${value.toLowerCase()}`;
+      if (seen.has(dedupKey)) continue;
+      seen.add(dedupKey);
+
+      if (id === "website") hasWebsite = true;
+      ordered.push({ id, value });
+    }
+
+    const flatWebsite =
+      (typeof data.website === "string" && data.website.trim()) ||
+      (typeof data.websiteUrl === "string" && data.websiteUrl.trim()) ||
+      "";
+    if (!hasWebsite && flatWebsite) {
+      ordered.push({ id: "website", value: flatWebsite });
+    }
+
+    if (ordered.length > 0) return ordered;
+  }
+
   const map = extractSocialLinksMap(data);
   return SOCIAL_PLATFORM_IDS.map((id) => ({
     id,

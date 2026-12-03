@@ -109,13 +109,13 @@ class ScannedCardChoiceModal extends StatelessWidget {
                   width: 46,
                   height: 46,
                   decoration: BoxDecoration(
-                    color: const Color(0xFFEFF6FF),
+                    color: const Color(0xFFFFF7ED),
                     shape: BoxShape.circle,
-                    border: Border.all(color: const Color(0xFFBFDBFE), width: 1.5),
+                    border: Border.all(color: const Color(0xFFFED7AA), width: 1.5),
                   ),
                   child: const Icon(
                     Icons.qr_code_scanner_rounded,
-                    color: Color(0xFF0052FF),
+                    color: Color(0xFFD4642C),
                     size: 24,
                   ),
                 ),
@@ -241,12 +241,12 @@ class ScannedCardChoiceModal extends StatelessWidget {
                       width: 42,
                       height: 42,
                       decoration: const BoxDecoration(
-                        color: Color(0xFFF1F5F9),
+                        color: Color(0xFFFFF7ED),
                         shape: BoxShape.circle,
                       ),
                       child: const Icon(
                         Icons.language_rounded,
-                        color: Color(0xFF0052FF),
+                        color: Color(0xFFD4642C),
                         size: 22,
                       ),
                     ),

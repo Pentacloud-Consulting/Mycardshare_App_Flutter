@@ -145,9 +145,21 @@ const cardService = {
       try {
         const company = await companyService.getCompany(targetCompanyId);
         if (company) {
-          if (company.companyBanner) card.bannerUrl = company.companyBanner;
-          if (company.companyLogo) card.companyLogo = company.companyLogo;
-          card.companyName = company.companyName;
+          const isBannerLocked = Boolean(
+            company.isBannerLocked || company.bannerLocked || company.lockBanner,
+          );
+          const companyBanner =
+            company.lockedBannerUrl || company.companyBanner || company.bannerUrl;
+          if (companyBanner && (isBannerLocked || !card.bannerUrl)) {
+            card.bannerUrl = companyBanner;
+          }
+          const companyLogo = company.companyLogo || company.logoUrl;
+          if (companyLogo) card.companyLogo = companyLogo;
+          if (company.companyName && company.companyName !== "Organization") {
+            card.companyName = company.companyName;
+          } else if (!card.companyName && company.companyName) {
+            card.companyName = company.companyName;
+          }
         }
       } catch (e) {
         console.warn("Could not fetch company branding for public card", e);

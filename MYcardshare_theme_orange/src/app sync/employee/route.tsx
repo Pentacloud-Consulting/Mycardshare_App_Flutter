@@ -47,13 +47,20 @@ export const GET = apiAdapter(async (request: NextRequest) => {
       card.themeColor = companyData.brandColor;
       card.isColorLocked = true;
     }
-    if (companyData.companyLogo && !card.companyLogo) {
-      card.companyLogo = companyData.companyLogo;
+    const compLogo = companyData.companyLogo || companyData.logoUrl;
+    if (compLogo && !card.companyLogo) {
+      card.companyLogo = compLogo;
     }
-    if (companyData.companyBanner && !card.bannerUrl) {
-      card.bannerUrl = companyData.companyBanner;
+    const isBannerLocked = Boolean(
+      companyData.isBannerLocked || companyData.bannerLocked || companyData.lockBanner
+    );
+    const compBanner = companyData.lockedBannerUrl || companyData.companyBanner || companyData.bannerUrl;
+    if (compBanner && (isBannerLocked || !card.bannerUrl)) {
+      card.bannerUrl = compBanner;
     }
-    card.companyName = companyData.companyName || card.companyName;
+    if (companyData.companyName && companyData.companyName !== "Organization") {
+      card.companyName = companyData.companyName;
+    }
   }
 
   return NextResponse.json(
@@ -123,17 +130,36 @@ export const PATCH = apiAdapter(async (request: NextRequest) => {
     role: "employee",
   });
 
-  // 2. Update card representation
+  // 2. Update card representation (omit undefined keys so existing fields aren't wiped)
+  const isBannerLocked = Boolean(
+    companyData?.isBannerLocked || companyData?.bannerLocked || companyData?.lockBanner
+  );
+  const compBanner =
+    companyData?.lockedBannerUrl || companyData?.companyBanner || companyData?.bannerUrl;
+  const resolvedBanner = isBannerLocked && compBanner
+    ? compBanner
+    : (typeof body.bannerUrl === "string" && body.bannerUrl.startsWith("data:")
+        ? undefined
+        : body.bannerUrl);
+
   await cardService.createOrUpdateCard(uid, {
     fullName: body.fullName,
     jobTitle: body.jobTitle,
-    companyName: companyData?.companyName || body.companyName,
+    companyName:
+      companyData?.companyName && companyData.companyName !== "Organization"
+        ? companyData.companyName
+        : body.companyName,
     companyId: companyId || null,
-    bio: body.bio,
+    bio: body.bio ?? body.shortBio,
+    experience: body.experience,
+    focusAreas: body.focusAreas,
     cardSlug: body.cardSlug,
+    cardLayout: body.cardLayout,
     email: body.email || body.workEmail,
-    phone: body.phone || body.workPhone,
-    website: body.website,
+    workEmail: body.workEmail || body.email,
+    phone: body.phone || body.workPhone || body.phoneNumber,
+    workPhone: body.workPhone || body.phone || body.phoneNumber,
+    website: body.website ?? body.websiteUrl,
     address: body.address,
     city: body.city,
     country: body.country,
@@ -141,18 +167,19 @@ export const PATCH = apiAdapter(async (request: NextRequest) => {
       typeof body.avatarUrl === "string" && body.avatarUrl.startsWith("data:")
         ? undefined
         : body.avatarUrl,
-    bannerUrl:
-      companyData?.companyBanner ||
-      (typeof body.bannerUrl === "string" && body.bannerUrl.startsWith("data:")
-        ? undefined
-        : body.bannerUrl),
-    companyLogo: companyData?.companyLogo || body.companyLogo,
+    bannerUrl: resolvedBanner,
+    companyLogo: companyData?.companyLogo || companyData?.logoUrl || body.companyLogo,
     themeColor: companyData?.isColorLocked ? companyData.brandColor : body.themeColor,
     isColorLocked: Boolean(companyData?.isColorLocked),
-    templateStyle: body.templateStyle || "corporate_clean",
-    userStatus: body.userStatus || "Active Member",
-    cardStatus: body.cardStatus || "Published",
-    socialLinks: body.socialLinks || [],
+    templateStyle: body.templateStyle,
+    networkingStatus: body.networkingStatus || body.userStatus,
+    userStatus: body.userStatus || body.networkingStatus,
+    cardStatus: body.cardStatus,
+    resumeUrl: body.resumeUrl,
+    resumeFileName: body.resumeFileName,
+    brochureUrl: body.brochureUrl,
+    brochureFileName: body.brochureFileName,
+    socialLinks: body.socialLinks,
     lastUpdated: new Date(),
   });
 

@@ -80,25 +80,66 @@ const EMPTY_FORM = {
   resumeUrl: "",
   brochureUrl: "",
   cardLayout: "editorial",
+  socialLinks: [],
 };
+
+const SOCIAL_FORM_FIELDS = new Set([
+  "whatsapp",
+  "linkedin",
+  "instagram",
+  "twitter",
+  "facebook",
+  "github",
+  "youtube",
+  "calendly",
+  "website",
+]);
+
+function syncFormSocialLinks(prevLinks, fieldName, value) {
+  if (!Array.isArray(prevLinks) || prevLinks.length === 0) return prevLinks;
+  const trimmed = String(value || "").trim();
+  const norm = (raw) => {
+    const c = String(raw || "").trim().toLowerCase();
+    if (c === "x" || c === "x (twitter)" || c.includes("twitter")) return "twitter";
+    return c;
+  };
+  let updatedFirst = false;
+  const next = [];
+  for (const item of prevLinks) {
+    if (!item || typeof item !== "object") continue;
+    const itemId = norm(item.platform || item.name || item.label || item.id);
+    if (itemId === fieldName) {
+      if (!updatedFirst) {
+        updatedFirst = true;
+        if (trimmed) next.push({ ...item, url: trimmed });
+      }
+    } else {
+      next.push(item);
+    }
+  }
+  if (!updatedFirst && trimmed && fieldName !== "website") {
+    next.push({ platform: fieldName, url: trimmed });
+  }
+  return next;
+}
 
 function mapUserDataToForm(userData) {
   if (!userData) return EMPTY_FORM;
   const socials = extractSocialLinksMap(userData);
   return {
-    name: userData.fullName || "",
-    title: userData.jobTitle || "",
-    company: userData.companyName || "",
+    name: userData.fullName || userData.name || "",
+    title: userData.jobTitle || userData.roleTitle || userData.title || "",
+    company: userData.companyName || userData.company || "",
     email: userData.workEmail || userData.email || "",
-    phone: userData.workPhone || userData.phoneNumber || "",
-    website: socials.website || userData.website || "",
+    phone: userData.workPhone || userData.phoneNumber || userData.phone || "",
+    website: socials.website || userData.website || userData.websiteUrl || "",
     linkedin: socials.linkedin || userData.linkedin || "",
     city: userData.city || "",
     country: userData.country || "",
     address: userData.address || "",
-    bio: userData.bio || "",
-    avatarUrl: userData.avatarUrl || "",
-    bannerUrl: userData.bannerUrl || "",
+    bio: userData.bio || userData.shortBio || "",
+    avatarUrl: userData.avatarUrl || userData.profilePhoto || userData.photoURL || "",
+    bannerUrl: userData.bannerUrl || userData.bannerPhoto || "",
     whatsapp: socials.whatsapp || userData.whatsapp || "",
     instagram: socials.instagram || userData.instagram || "",
     twitter: socials.twitter || userData.twitter || "",
@@ -106,14 +147,18 @@ function mapUserDataToForm(userData) {
     github: socials.github || userData.github || "",
     youtube: socials.youtube || userData.youtube || "",
     calendly: socials.calendly || userData.calendly || "",
-    networkingStatus: userData.networkingStatus || "Actively Networking",
+    networkingStatus:
+      userData.networkingStatus || userData.userStatus || "Actively Networking",
     focusAreas: userData.focusAreas || "",
-    cardStatus: userData.cardStatus || "Draft",
+    cardStatus:
+      userData.cardStatus ||
+      (userData.isPublished === true ? "Published" : "Draft"),
     experience: userData.experience || "",
     resumeUrl: userData.resumeUrl || "",
     brochureUrl: userData.brochureUrl || "",
-    slug: userData.cardSlug || "",
+    slug: userData.cardSlug || userData.slug || "",
     cardLayout: userData.cardLayout || "editorial",
+    socialLinks: Array.isArray(userData.socialLinks) ? userData.socialLinks : [],
   };
 }
 
@@ -600,8 +645,9 @@ export default function ProfilePage() {
 
     setForm((prev) => {
       const next = { ...prev };
-      const serverAvatar = userData.avatarUrl || "";
-      const serverBanner = userData.bannerUrl || "";
+      const serverAvatar =
+        userData.avatarUrl || userData.profilePhoto || userData.photoURL || "";
+      const serverBanner = userData.bannerUrl || userData.bannerPhoto || "";
 
       // Re-sync image URLs whenever the server has a newer, non-data URL.
       // This picks up successful uploads + refreshes after save.
@@ -624,7 +670,13 @@ export default function ProfilePage() {
   const handleChange = (e) => {
     const { name, value } = e.target;
     isDirtyRef.current = true;
-    setForm((f) => ({ ...f, [name]: value }));
+    setForm((f) => ({
+      ...f,
+      [name]: value,
+      ...(SOCIAL_FORM_FIELDS.has(name)
+        ? { socialLinks: syncFormSocialLinks(f.socialLinks, name, value) }
+        : {}),
+    }));
   };
 
   const handleSocialBlur = (e) => {
@@ -643,7 +695,11 @@ export default function ProfilePage() {
     ) {
       const corrected = autoCorrectSocialInput(name, value);
       if (corrected !== value) {
-        setForm((prev) => ({ ...prev, [name]: corrected }));
+        setForm((prev) => ({
+          ...prev,
+          [name]: corrected,
+          socialLinks: syncFormSocialLinks(prev.socialLinks, name, corrected),
+        }));
         isDirtyRef.current = true;
       }
     }
@@ -698,6 +754,13 @@ export default function ProfilePage() {
       };
       if (safeAvatar !== undefined) payload.avatarUrl = safeAvatar;
       if (safeBanner !== undefined) payload.bannerUrl = safeBanner;
+      if (Array.isArray(form.socialLinks) && form.socialLinks.length > 0) {
+        let nextLinks = form.socialLinks;
+        for (const key of ["linkedin", "whatsapp", "instagram", "twitter", "facebook", "github", "youtube", "calendly"]) {
+          nextLinks = syncFormSocialLinks(nextLinks, key, payload[key]);
+        }
+        payload.socialLinks = nextLinks;
+      }
 
       const res = await authFetch("/api/user/me", {
         method: "PATCH",

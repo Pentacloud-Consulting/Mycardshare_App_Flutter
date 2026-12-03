@@ -16,6 +16,30 @@ export async function GET(request, { params }) {
   const fullPath = path.join(process.cwd(), "public", "uploads", safePath);
 
   if (!fs.existsSync(fullPath)) {
+    // When running locally against shared production Firestore/MongoDB data,
+    // relative `/api/uploads/...` files uploaded on production may not exist on
+    // local disk — fall back to fetching from NEXT_PUBLIC_BASE_URL if remote.
+    const remoteOrigin = (process.env.NEXT_PUBLIC_BASE_URL || "https://www.mycardshare.com").replace(/\/+$/, "");
+    try {
+      const remoteHost = new URL(remoteOrigin).hostname.replace(/^www\./, "").toLowerCase();
+      const reqHost = (request.headers.get("host") || "").split(":")[0].replace(/^www\./, "").toLowerCase();
+      if (remoteHost && reqHost !== remoteHost) {
+        const remotePath = filePathArray.map(encodeURIComponent).join("/");
+        const remoteRes = await fetch(`${remoteOrigin}/api/uploads/${remotePath}`);
+        if (remoteRes.ok) {
+          const buf = Buffer.from(await remoteRes.arrayBuffer());
+          return new NextResponse(buf, {
+            headers: {
+              "Content-Type": remoteRes.headers.get("content-type") || "application/octet-stream",
+              "Cache-Control": "public, max-age=86400",
+              "Access-Control-Allow-Origin": "*",
+            },
+          });
+        }
+      }
+    } catch {
+      // Fall through to 404
+    }
     return new NextResponse("Not Found", { status: 404 });
   }
 

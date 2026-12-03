@@ -376,12 +376,12 @@ END:VCARD`;
             style={socials.length >= 8 ? { maxWidth: "305px" } : {}}
           >
             {socials.length > 0 ? (
-              socials.map((s) => {
+              socials.map((s, idx) => {
                 const url = resolveSocialUrl(s.id, s.value);
                 const customIconPath = customIcons[s.id];
                 return (
                   <motion.a
-                    key={s.id}
+                    key={`${s.id}-${idx}`}
                     href={url}
                     target="_blank"
                     rel="noopener noreferrer"

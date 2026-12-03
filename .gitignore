@@ -20,5 +20,8 @@ deploy_test/
 # Diagnostic and deployment scripts with credentials
 *.cjs
 MYcardshare_theme_orange/*.cjs
+MYcardshare_theme_orange/deploy.py
+__pycache__/
+*.pyc
 MYcardshare_theme_orange/test*.js
 test*.js

@@ -238,7 +238,7 @@ class _PublicScannedCardScreenState extends State<PublicScannedCardScreen> {
         }
       },
       child: Scaffold(
-        backgroundColor: const Color(0xFFF8FAFC),
+        backgroundColor: const Color(0xFFFAF6F2),
         appBar: AppBar(
           backgroundColor: Colors.white,
           elevation: 0.5,
@@ -258,7 +258,7 @@ class _PublicScannedCardScreenState extends State<PublicScannedCardScreen> {
           centerTitle: true,
           actions: [
             IconButton(
-              icon: const Icon(Icons.home_rounded, color: Color(0xFF0052FF), size: 24),
+              icon: const Icon(Icons.home_rounded, color: Color(0xFFD4642C), size: 24),
               tooltip: "Go to Home",
               onPressed: _closeAndNavigateHome,
             ),
@@ -272,7 +272,7 @@ class _PublicScannedCardScreenState extends State<PublicScannedCardScreen> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    CircularProgressIndicator(strokeWidth: 2.5, color: Color(0xFF0052FF)),
+                    CircularProgressIndicator(strokeWidth: 2.5, color: Color(0xFFD4642C)),
                     SizedBox(height: 16),
                     Text(
                       "Loading business card...",
@@ -307,7 +307,7 @@ class _PublicScannedCardScreenState extends State<PublicScannedCardScreen> {
                         icon: const Icon(Icons.home_rounded, color: Colors.white, size: 18),
                         label: const Text("Return to Home"),
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF0052FF),
+                          backgroundColor: const Color(0xFFD4642C),
                           foregroundColor: Colors.white,
                           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -349,7 +349,7 @@ class _PublicScannedCardScreenState extends State<PublicScannedCardScreen> {
             decoration: BoxDecoration(
               color: Colors.white,
               borderRadius: BorderRadius.circular(24),
-              border: Border.all(color: const Color(0xFFE2E8F0), width: 1.2),
+              border: Border.all(color: const Color(0xFFEAE2DB), width: 1.2),
               boxShadow: [
                 BoxShadow(
                   color: Colors.black.withValues(alpha: 0.06),
@@ -371,7 +371,7 @@ class _PublicScannedCardScreenState extends State<PublicScannedCardScreen> {
                       width: double.infinity,
                       decoration: BoxDecoration(
                         gradient: const LinearGradient(
-                          colors: [Color(0xFF0052FF), Color(0xFF38BDF8)],
+                          colors: [Color(0xFFD4642C), Color(0xFFE8824E)],
                           begin: Alignment.topLeft,
                           end: Alignment.bottomRight,
                         ),
@@ -438,7 +438,7 @@ class _PublicScannedCardScreenState extends State<PublicScannedCardScreen> {
                             ),
                           ),
                           const SizedBox(width: 6),
-                          const Icon(Icons.verified_rounded, color: Color(0xFF0052FF), size: 20),
+                          const Icon(Icons.verified_rounded, color: Color(0xFFD4642C), size: 20),
                         ],
                       ),
 
@@ -450,7 +450,7 @@ class _PublicScannedCardScreenState extends State<PublicScannedCardScreen> {
                           style: const TextStyle(
                             fontSize: 14.5,
                             fontWeight: FontWeight.w600,
-                            color: Color(0xFF0052FF),
+                            color: Color(0xFFD4642C),
                           ),
                         ),
                       ],
@@ -516,14 +516,14 @@ class _PublicScannedCardScreenState extends State<PublicScannedCardScreen> {
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFF0F9FF),
+                            color: const Color(0xFFFFF7ED),
                             borderRadius: BorderRadius.circular(20),
-                            border: Border.all(color: const Color(0xFFBAE6FD)),
+                            border: Border.all(color: const Color(0xFFFED7AA)),
                           ),
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              const Icon(Icons.location_on_rounded, size: 14, color: Color(0xFF0284C7)),
+                              const Icon(Icons.location_on_rounded, size: 14, color: Color(0xFFD4642C)),
                               const SizedBox(width: 5),
                               Text(
                                 profile.city.toUpperCase(),
@@ -531,7 +531,7 @@ class _PublicScannedCardScreenState extends State<PublicScannedCardScreen> {
                                   fontSize: 11,
                                   fontWeight: FontWeight.w900,
                                   letterSpacing: 1.2,
-                                  color: Color(0xFF0369A1),
+                                  color: Color(0xFFBD5523),
                                 ),
                               ),
                             ],
@@ -665,7 +665,7 @@ class _PublicScannedCardScreenState extends State<PublicScannedCardScreen> {
                             _buildQuickActionCircle(
                               icon: Icons.email_rounded,
                               label: "Email",
-                              color: const Color(0xFF0052FF),
+                              color: const Color(0xFFD4642C),
                               onTap: () => SocialRedirectService.launchEmail(profile.email, context: context),
                             ),
                           if (profile.phone.isNotEmpty)
@@ -738,7 +738,7 @@ class _PublicScannedCardScreenState extends State<PublicScannedCardScreen> {
             decoration: BoxDecoration(
               color: Colors.white,
               borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: const Color(0xFFE2E8F0), width: 1.2),
+              border: Border.all(color: const Color(0xFFEAE2DB), width: 1.2),
               boxShadow: [
                 BoxShadow(
                   color: Colors.black.withValues(alpha: 0.04),
@@ -759,7 +759,7 @@ class _PublicScannedCardScreenState extends State<PublicScannedCardScreen> {
                     style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14.5, color: Colors.white),
                   ),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF0052FF),
+                    backgroundColor: const Color(0xFFD4642C),
                     padding: const EdgeInsets.symmetric(vertical: 14),
                     elevation: 0,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
@@ -771,14 +771,14 @@ class _PublicScannedCardScreenState extends State<PublicScannedCardScreen> {
                 // Exchange Contact Modal
                 OutlinedButton.icon(
                   onPressed: () => _onExchangeContact(profile),
-                  icon: const Icon(Icons.swap_horiz_rounded, color: Color(0xFF0052FF), size: 20),
+                  icon: const Icon(Icons.swap_horiz_rounded, color: Color(0xFFD4642C), size: 20),
                   label: const Text(
                     "Exchange Contact (Share Yours)",
-                    style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14, color: Color(0xFF0052FF)),
+                    style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14, color: Color(0xFFD4642C)),
                   ),
                   style: OutlinedButton.styleFrom(
-                    side: const BorderSide(color: Color(0xFFBFDBFE), width: 1.4),
-                    backgroundColor: const Color(0xFFEFF6FF),
+                    side: const BorderSide(color: Color(0xFFFED7AA), width: 1.4),
+                    backgroundColor: const Color(0xFFFFF7ED),
                     padding: const EdgeInsets.symmetric(vertical: 14),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                   ),
@@ -864,13 +864,13 @@ class _PublicScannedCardScreenState extends State<PublicScannedCardScreen> {
                             Expanded(
                               child: OutlinedButton.icon(
                                 onPressed: () => _onShareResume(profile),
-                                icon: const Icon(Icons.share_rounded, color: Color(0xFF0052FF), size: 16),
+                                icon: const Icon(Icons.share_rounded, color: Color(0xFFD4642C), size: 16),
                                 label: const Text(
                                   "Share Resume",
-                                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: Color(0xFF0052FF)),
+                                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: Color(0xFFD4642C)),
                                 ),
                                 style: OutlinedButton.styleFrom(
-                                  side: const BorderSide(color: Color(0xFFBFDBFE)),
+                                  side: const BorderSide(color: Color(0xFFFED7AA)),
                                   backgroundColor: Colors.white,
                                   padding: const EdgeInsets.symmetric(vertical: 11),
                                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
@@ -905,13 +905,13 @@ class _PublicScannedCardScreenState extends State<PublicScannedCardScreen> {
                             Container(
                               padding: const EdgeInsets.all(8),
                               decoration: BoxDecoration(
-                                color: const Color(0xFFEFF6FF),
+                                color: const Color(0xFFFFF7ED),
                                 borderRadius: BorderRadius.circular(10),
-                                border: Border.all(color: const Color(0xFFBFDBFE)),
+                                border: Border.all(color: const Color(0xFFFED7AA)),
                               ),
                               child: const Icon(
                                 Icons.menu_book_rounded,
-                                color: Color(0xFF0052FF),
+                                color: Color(0xFFD4642C),
                                 size: 20,
                               ),
                             ),
@@ -968,13 +968,13 @@ class _PublicScannedCardScreenState extends State<PublicScannedCardScreen> {
                             Expanded(
                               child: OutlinedButton.icon(
                                 onPressed: () => _onShareBrochure(profile),
-                                icon: const Icon(Icons.share_rounded, color: Color(0xFF0052FF), size: 16),
+                                icon: const Icon(Icons.share_rounded, color: Color(0xFFD4642C), size: 16),
                                 label: const Text(
                                   "Share Brochure",
-                                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: Color(0xFF0052FF)),
+                                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: Color(0xFFD4642C)),
                                 ),
                                 style: OutlinedButton.styleFrom(
-                                  side: const BorderSide(color: Color(0xFFBFDBFE)),
+                                  side: const BorderSide(color: Color(0xFFFED7AA)),
                                   backgroundColor: Colors.white,
                                   padding: const EdgeInsets.symmetric(vertical: 11),
                                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
@@ -1139,7 +1139,7 @@ class _PublicScannedCardScreenState extends State<PublicScannedCardScreen> {
 
   Widget _buildAvatarFallback(String initials) {
     return Container(
-      color: const Color(0xFF0052FF),
+      color: const Color(0xFFD4642C),
       alignment: Alignment.center,
       child: Text(
         initials,

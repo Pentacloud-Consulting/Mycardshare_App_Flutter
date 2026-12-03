@@ -58,15 +58,15 @@ export default function EnterpriseProfilePage() {
             
             <div className="relative w-32 h-32 rounded-[2rem] flex items-center justify-center mb-6 z-10 bg-white shadow-xl shadow-[#D4642C]/10 border border-slate-100 group-hover:scale-105 group-hover:-translate-y-1 transition-all duration-500">
               <div className="absolute inset-0 rounded-[2rem] border-2 border-transparent group-hover:border-[#FED7AA] transition-colors duration-500" />
-              {userData?.companyLogo ? (
-                  <img src={userData.companyLogo} alt="Logo" className="w-full h-full object-contain p-4 drop-shadow-sm" />
+              {userData?.companyLogo || userData?.logoUrl ? (
+                  <img src={userData.companyLogo || userData.logoUrl} alt="Logo" className="w-full h-full object-contain p-4 drop-shadow-sm" />
               ) : (
                   <User size={48} className="text-[#D4642C]/80" />
               )}
             </div>
             
             <h2 className="text-2xl font-black text-slate-900 tracking-tight w-full mb-1 relative z-10">
-              {userData?.displayName || "Enterprise Admin"}
+              {userData?.displayName || userData?.fullName || userData?.adminName || "Enterprise Admin"}
             </h2>
             <p className="text-sm font-medium text-slate-500 w-full mb-8 relative z-10">
               {userData?.email}

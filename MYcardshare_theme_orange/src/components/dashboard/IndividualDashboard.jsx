@@ -168,15 +168,15 @@ function MiniQR({ url, size = 96 }) {
  * globals.css. Mobile-first, 375px baseline.
  */
 function WalletPreviewCard({ data, brand = "apple" }) {
-  const fullName = data.fullName || "Your Name";
-  const jobTitle = data.jobTitle || "";
-  const companyName = data.companyName || "";
+  const fullName = data.fullName || data.name || "Your Name";
+  const jobTitle = data.jobTitle || data.roleTitle || data.title || "";
+  const companyName = data.companyName || data.company || "";
   const email = data.workEmail || data.email || "";
-  const phone = data.workPhone || data.phoneNumber || "";
-  const website = data.website || "";
+  const phone = data.workPhone || data.phoneNumber || data.phone || "";
+  const website = data.website || data.websiteUrl || "";
   const location = [data.city, data.country].filter(Boolean).join(", ");
-  const avatarUrl = data.avatarUrl;
-  const bannerUrl = data.bannerUrl;
+  const avatarUrl = data.avatarUrl || data.profilePhoto || data.photoURL;
+  const bannerUrl = data.bannerUrl || data.bannerPhoto;
   const publicCardUrl = data.publicCardUrl;
   const initial = (fullName || "U").trim().charAt(0).toUpperCase();
   const brandMark = WALLET_BRAND_MARK[brand] || WALLET_BRAND_MARK.apple;
@@ -659,19 +659,19 @@ export default function IndividualDashboard({ userData, refreshUserData }) {
   ];
 
   const previewData = {
-    name: userData?.fullName || "",
-    title: userData?.jobTitle || "",
-    company: userData?.companyName || "",
+    name: userData?.fullName || userData?.name || "",
+    title: userData?.jobTitle || userData?.roleTitle || userData?.title || "",
+    company: userData?.companyName || userData?.company || "",
     email: userData?.workEmail || userData?.email || "",
-    phone: userData?.workPhone || userData?.phoneNumber || "",
-    website: userData?.website || "",
+    phone: userData?.workPhone || userData?.phoneNumber || userData?.phone || "",
+    website: userData?.website || userData?.websiteUrl || "",
     linkedin: userData?.linkedin || "",
     city: userData?.city || "",
     country: userData?.country || "",
     address: userData?.address || "",
-    bio: userData?.bio || "",
-    avatarUrl: userData?.avatarUrl || "",
-    bannerUrl: userData?.bannerUrl || "",
+    bio: userData?.bio || userData?.shortBio || "",
+    avatarUrl: userData?.avatarUrl || userData?.profilePhoto || userData?.photoURL || "",
+    bannerUrl: userData?.bannerUrl || userData?.bannerPhoto || "",
     whatsapp: userData?.whatsapp || "",
     instagram: userData?.instagram || "",
     twitter: userData?.twitter || "",
@@ -679,13 +679,15 @@ export default function IndividualDashboard({ userData, refreshUserData }) {
     github: userData?.github || "",
     youtube: userData?.youtube || "",
     calendly: userData?.calendly || "",
-    networkingStatus: userData?.networkingStatus || "Actively Networking",
+    socialLinks: userData?.socialLinks || [],
+    networkingStatus:
+      userData?.networkingStatus || userData?.userStatus || "Actively Networking",
     focusAreas: userData?.focusAreas || "",
     cardStatus: isPublished ? "Published" : "Draft",
     experience: userData?.experience || "",
     resumeUrl: userData?.resumeUrl || "",
     brochureUrl: userData?.brochureUrl || "",
-    slug: userData?.cardSlug || userData?.uid || "",
+    slug: userData?.cardSlug || userData?.slug || userData?.uid || "",
     cardLayout: userData?.cardLayout || "editorial",
     themeColor: userData?.themeColor || "#D4622C",
   };

@@ -7,6 +7,7 @@ import { AppError } from "../utils/api-adapter";
 import {
   buildFlatSocialUpdates,
   buildSocialLinksArrayFromData,
+  extractFlatSocialLinksMap,
 } from "../../lib/socialLinks";
 
 const userService = {
@@ -52,6 +53,58 @@ const userService = {
         "[User Service] Stripping base64 bannerUrl from profile update",
       );
       delete firestoreData.bannerUrl;
+    }
+
+    // Normalize Web <-> Flutter field aliases so edits from either platform stay in sync
+    if (firestoreData.bio !== undefined && firestoreData.shortBio === undefined) {
+      firestoreData.shortBio = firestoreData.bio;
+    } else if (firestoreData.shortBio !== undefined && firestoreData.bio === undefined) {
+      firestoreData.bio = firestoreData.shortBio;
+      data.bio = firestoreData.shortBio;
+    }
+    if (firestoreData.workPhone !== undefined) {
+      if (firestoreData.phoneNumber === undefined) firestoreData.phoneNumber = firestoreData.workPhone;
+      if (firestoreData.phone === undefined) firestoreData.phone = firestoreData.workPhone;
+    } else if (firestoreData.phoneNumber !== undefined) {
+      firestoreData.workPhone = firestoreData.phoneNumber;
+      data.workPhone = firestoreData.phoneNumber;
+    } else if (firestoreData.phone !== undefined) {
+      firestoreData.workPhone = firestoreData.phone;
+      firestoreData.phoneNumber = firestoreData.phone;
+      data.workPhone = firestoreData.phone;
+    }
+    if (firestoreData.website !== undefined && firestoreData.websiteUrl === undefined) {
+      firestoreData.websiteUrl = firestoreData.website;
+    } else if (firestoreData.websiteUrl !== undefined && firestoreData.website === undefined) {
+      firestoreData.website = firestoreData.websiteUrl;
+      data.website = firestoreData.websiteUrl;
+    }
+    if (firestoreData.jobTitle !== undefined && firestoreData.roleTitle === undefined) {
+      firestoreData.roleTitle = firestoreData.jobTitle;
+    } else if (firestoreData.roleTitle !== undefined && firestoreData.jobTitle === undefined) {
+      firestoreData.jobTitle = firestoreData.roleTitle;
+      data.jobTitle = firestoreData.roleTitle;
+    }
+    if (firestoreData.networkingStatus !== undefined && firestoreData.userStatus === undefined) {
+      firestoreData.userStatus = firestoreData.networkingStatus;
+    } else if (firestoreData.userStatus !== undefined && firestoreData.networkingStatus === undefined) {
+      firestoreData.networkingStatus = firestoreData.userStatus;
+      data.networkingStatus = firestoreData.userStatus;
+    }
+    if (firestoreData.avatarUrl !== undefined && firestoreData.profilePhoto === undefined) {
+      firestoreData.profilePhoto = firestoreData.avatarUrl;
+    } else if (firestoreData.profilePhoto !== undefined && firestoreData.avatarUrl === undefined) {
+      firestoreData.avatarUrl = firestoreData.profilePhoto;
+      data.avatarUrl = firestoreData.profilePhoto;
+    }
+    if (firestoreData.bannerUrl !== undefined && firestoreData.bannerPhoto === undefined) {
+      firestoreData.bannerPhoto = firestoreData.bannerUrl;
+    } else if (firestoreData.bannerPhoto !== undefined && firestoreData.bannerUrl === undefined) {
+      firestoreData.bannerUrl = firestoreData.bannerPhoto;
+      data.bannerUrl = firestoreData.bannerPhoto;
+    }
+    if (firestoreData.fullName !== undefined && firestoreData.name === undefined) {
+      firestoreData.name = firestoreData.fullName;
     }
 
     // Firestore rejects `undefined` values outright, so drop them.
@@ -117,11 +170,16 @@ const userService = {
 
     let syncedSocialLinks = data.socialLinks;
     if (syncedSocialLinks === undefined && hasFlatSocialUpdate) {
-      syncedSocialLinks = buildSocialLinksArrayFromData({
-        ...existingUser,
+      const mergedFlats = {
+        ...extractFlatSocialLinksMap(existingUser),
         ...data,
-      });
+      };
+      syncedSocialLinks = buildSocialLinksArrayFromData(mergedFlats);
       firestoreData.socialLinks = syncedSocialLinks;
+    } else if (Array.isArray(data.socialLinks)) {
+      // Sync flat social fields in Firestore (and clear removed links) when an
+      // explicit socialLinks array is written from the mobile app.
+      Object.assign(firestoreData, buildFlatSocialUpdates(data));
     }
 
     await firestoreDb
@@ -134,6 +192,59 @@ const userService = {
         },
         { merge: true },
       );
+
+    // Keep email-keyed user doc and enterprise employee doc in sync for the mobile app
+    try {
+      const resolvedEmail = String(
+        firestoreData.email || existingUser.email || firestoreData.workEmail || "",
+      )
+        .trim()
+        .toLowerCase();
+      if (resolvedEmail) {
+        const emailDocId = resolvedEmail.replace(/[^a-z0-9]/g, "_");
+        if (emailDocId && emailDocId !== uid) {
+          const emailRef = firestoreDb.collection("users").doc(emailDocId);
+          const emailSnap = await emailRef.get();
+          if (emailSnap.exists) {
+            await emailRef.set(
+              { ...firestoreData, updatedAt: new Date() },
+              { merge: true },
+            );
+          }
+        }
+      }
+
+      const targetCompanyId = firestoreData.companyId || existingUser.companyId;
+      if (targetCompanyId && (existingUser.role === "employee" || firestoreData.role === "employee")) {
+        const empRef = firestoreDb
+          .collection("enterprises")
+          .doc(targetCompanyId)
+          .collection("employees")
+          .doc(uid);
+        const empUpdate = { updatedAt: new Date() };
+        if (firestoreData.fullName) {
+          empUpdate.fullName = firestoreData.fullName;
+          empUpdate.name = firestoreData.fullName;
+        }
+        if (firestoreData.jobTitle) {
+          empUpdate.jobTitle = firestoreData.jobTitle;
+          empUpdate.roleTitle = firestoreData.jobTitle;
+        }
+        if (firestoreData.workPhone !== undefined) empUpdate.phone = firestoreData.workPhone;
+        if (firestoreData.avatarUrl !== undefined) {
+          empUpdate.avatarUrl = firestoreData.avatarUrl;
+          empUpdate.profilePhoto = firestoreData.avatarUrl;
+        }
+        if (firestoreData.cardSlug) empUpdate.cardSlug = firestoreData.cardSlug;
+        if (firestoreData.cardStatus) {
+          empUpdate.cardStatus = firestoreData.cardStatus;
+          empUpdate.isPublished = firestoreData.cardStatus === "Published";
+        }
+        await empRef.set(empUpdate, { merge: true });
+      }
+    } catch (syncErr) {
+      console.warn("⚠️ [User Service] Secondary Firestore sync note:", syncErr?.message || syncErr);
+    }
 
     // 2. Sync to MongoDB (for Dashboard Stats/Legacy compatibility)
     try {
